@@ -24,6 +24,10 @@ const ids = (r: RawExchange): string[] =>
 // All values below are FAKE — right shape, obviously bogus. `leak` is the
 // sensitive substring that must NEVER appear in a finding's evidence.
 const x = (n: number): string => "x".repeat(n);
+const h = (n: number): string =>
+  "0123456789abcdef".repeat(Math.ceil(n / 16)).slice(0, n);
+const U = (n: number): string =>
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".repeat(Math.ceil(n / 36)).slice(0, n);
 const jwt = `eyJ${x(20)}.eyJ${x(20)}.${"y".repeat(20)}`;
 const positives: Array<{ id: string; raw: RawExchange; leak: string }> = [
   {
@@ -157,6 +161,81 @@ const positives: Array<{ id: string; raw: RawExchange; leak: string }> = [
     id: "secret-api-key-in-query",
     raw: ex({ url: "https://shop.test/x?api_key=A1b2C3d4E5f6G7h8X9z0" }),
     leak: "A1b2C3d4E5f6G7h8X9z0",
+  },
+  {
+    id: "secret-gitlab-pat",
+    raw: ex({ resBody: `{"k":"glpat-${x(20)}"}` }),
+    leak: `glpat-${x(20)}`,
+  },
+  {
+    id: "secret-shopify-token",
+    raw: ex({ resBody: `{"k":"shpat_${h(32)}"}` }),
+    leak: `shpat_${h(32)}`,
+  },
+  {
+    id: "secret-square-token",
+    raw: ex({ resBody: `{"k":"sq0atp-${x(22)}"}` }),
+    leak: `sq0atp-${x(22)}`,
+  },
+  {
+    id: "secret-digitalocean-token",
+    raw: ex({ resBody: `{"k":"dop_v1_${h(64)}"}` }),
+    leak: `dop_v1_${h(64)}`,
+  },
+  {
+    id: "secret-mailchimp-key",
+    raw: ex({ resBody: `{"k":"${h(32)}-us5"}` }),
+    leak: `${h(32)}-us5`,
+  },
+  {
+    id: "secret-postman-key",
+    raw: ex({ resBody: `{"k":"PMAK-${h(24)}-${h(34)}"}` }),
+    leak: `PMAK-${h(24)}-${h(34)}`,
+  },
+  {
+    id: "secret-doppler-token",
+    raw: ex({ resBody: `{"k":"dp.pt.${x(42)}"}` }),
+    leak: `dp.pt.${x(42)}`,
+  },
+  {
+    id: "secret-vault-token",
+    raw: ex({ resBody: `{"k":"hvs.${x(30)}"}` }),
+    leak: `hvs.${x(30)}`,
+  },
+  {
+    id: "secret-databricks-token",
+    raw: ex({ resBody: `{"k":"dapi${h(32)}"}` }),
+    leak: `dapi${h(32)}`,
+  },
+  {
+    id: "secret-telegram-bot-token",
+    raw: ex({ resBody: `{"k":"123456789:AA${x(33)}"}` }),
+    leak: `123456789:AA${x(33)}`,
+  },
+  {
+    id: "secret-newrelic-key",
+    raw: ex({ resBody: `{"k":"NRAK-${U(27)}"}` }),
+    leak: `NRAK-${U(27)}`,
+  },
+  {
+    id: "secret-dynatrace-token",
+    raw: ex({ resBody: `{"k":"dt0c01.${U(24)}.${U(64)}"}` }),
+    leak: `dt0c01.${U(24)}.${U(64)}`,
+  },
+  {
+    id: "secret-planetscale-token",
+    raw: ex({ resBody: `{"k":"pscale_tkn_${x(32)}"}` }),
+    leak: `pscale_tkn_${x(32)}`,
+  },
+  {
+    id: "secret-grafana-token",
+    raw: ex({ resBody: `{"k":"glsa_${x(32)}_${h(8)}"}` }),
+    leak: `glsa_${x(32)}_${h(8)}`,
+  },
+  {
+    id: "secret-atlassian-token",
+    raw: ex({ resBody: `{"k":"ATATT3${x(110)}"}` }),
+    leak: `ATATT3${x(110)}`,
   },
 ];
 
