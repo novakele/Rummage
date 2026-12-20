@@ -149,3 +149,70 @@ describe("render", () => {
     expect(md).not.toMatch(/severity/i);
   });
 });
+
+describe("content-type checks", () => {
+  it("flags JSON declared but body is markup", () => {
+    expect(
+      ids(
+        ex({
+          resHeaders: { "Content-Type": ["application/json"] },
+          resBody: "<html><body>error</body></html>",
+        }),
+      ),
+    ).toContain("content-type-mismatch");
+  });
+  it("flags HTML served under a non-HTML type", () => {
+    expect(
+      ids(
+        ex({
+          resHeaders: { "Content-Type": ["text/plain"] },
+          resBody: "<!doctype html><html></html>",
+        }),
+      ),
+    ).toContain("content-type-mismatch");
+  });
+  it("no mismatch for a proper JSON body or a proper HTML page", () => {
+    expect(
+      ids(
+        ex({
+          resHeaders: { "Content-Type": ["application/json"] },
+          resBody: '{"ok":true}',
+        }),
+      ),
+    ).not.toContain("content-type-mismatch");
+    expect(
+      ids(
+        ex({
+          resHeaders: { "Content-Type": ["text/html; charset=utf-8"] },
+          resBody: "<!doctype html><html></html>",
+        }),
+      ),
+    ).not.toContain("content-type-mismatch");
+  });
+  it("html-no-charset fires on HTML without a charset, not with one", () => {
+    expect(
+      ids(
+        ex({
+          resHeaders: { "Content-Type": ["text/html"] },
+          resBody: "<html><body>hi</body></html>",
+        }),
+      ),
+    ).toContain("content-type-html-no-charset");
+    expect(
+      ids(
+        ex({
+          resHeaders: { "Content-Type": ["text/html; charset=utf-8"] },
+          resBody: "<html></html>",
+        }),
+      ),
+    ).not.toContain("content-type-html-no-charset");
+    expect(
+      ids(
+        ex({
+          resHeaders: { "Content-Type": ["text/html"] },
+          resBody: '<html><head><meta charset="utf-8"></head></html>',
+        }),
+      ),
+    ).not.toContain("content-type-html-no-charset");
+  });
+});

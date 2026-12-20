@@ -341,4 +341,77 @@ export const headerChecks: Check[] = [
       },
     },
   ),
+  defineCheck(
+    {
+      id: "content-type-mismatch",
+      title: "Content-Type does not match the body (sniffable)",
+      tier: "confirmed",
+      cwe: ["CWE-436"],
+      owasp: "A05:2021 Security Misconfiguration",
+    },
+    {
+      run: ({ o, emit }) => {
+        if (o.resBody === "" || o.status < 200 || o.status >= 400) return;
+        const head = o.resBody.slice(0, 256).trimStart().toLowerCase();
+        // JSON that is actually markup: a JSON body never starts with `<`.
+        if (o.mime === "application/json" && head.startsWith("<")) {
+          emit({
+            dedupe: "ctm-json",
+            confidence: "medium",
+            evidence:
+              "Declared `application/json` but the body begins with markup (`<`). A JSON endpoint returning HTML can be sniffed/rendered as HTML (content-type confusion).",
+          });
+          return;
+        }
+        // An HTML document served under a non-HTML type → sniff-to-HTML (XSS if
+        // `X-Content-Type-Options: nosniff` is absent).
+        const looksHtml =
+          head.startsWith("<!doctype html") ||
+          head.startsWith("<html") ||
+          head.startsWith("<script");
+        if (
+          looksHtml &&
+          (o.mime === "text/plain" ||
+            o.mime === "application/octet-stream" ||
+            o.mime.startsWith("image/"))
+        )
+          emit({
+            dedupe: "ctm-html",
+            confidence: "medium",
+            evidence: `Declared \`${o.mime}\` but the body is an HTML document — browsers may sniff it as HTML (content-type confusion; XSS if \`X-Content-Type-Options: nosniff\` is absent).`,
+          });
+      },
+    },
+  ),
+  defineCheck(
+    {
+      id: "content-type-html-no-charset",
+      title: "HTML response declares no charset",
+      // Default-off: a missing charset is common and usually harmless (modern
+      // browsers default to UTF-8); the risk is legacy charset-sniffing (UTF-7).
+      tier: "candidate",
+      cwe: ["CWE-116"],
+      owasp: "A05:2021 Security Misconfiguration",
+    },
+    {
+      when: html,
+      run: ({ o, emit }) => {
+        const ct = (o.resHeaders.get("content-type") ?? "").toLowerCase();
+        if (ct.includes("charset=")) return;
+        // No header charset: also accept a <meta charset> / http-equiv in the body.
+        const headTag = o.resBody.slice(0, 2048).toLowerCase();
+        if (
+          /<meta\s+charset=/.test(headTag) ||
+          /<meta\s+http-equiv=["']?content-type["']?[^>]*charset=/.test(headTag)
+        )
+          return;
+        emit({
+          dedupe: "ct-charset",
+          confidence: "low",
+          evidence:
+            "`text/html` response declares no charset (neither header nor `<meta>`), allowing legacy charset sniffing.",
+        });
+      },
+    },
+  ),
 ];

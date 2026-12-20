@@ -228,3 +228,25 @@ describe("§13 information disclosure", () => {
     );
   });
 });
+
+describe("ASP.NET ViewState", () => {
+  const vs = (value: string): RawExchange =>
+    ex({
+      resBody: `<form><input type="hidden" name="__VIEWSTATE" id="__VIEWSTATE" value="${value}"></form>`,
+    });
+  it("flags an unencrypted ViewState (0xFF 0x01 marker, base64 /wE…)", () => {
+    expect(ids(vs("/wEPDwUKLTEyMzQ1Njc4OQ=="))).toContain(
+      "disclosure-aspnet-viewstate",
+    );
+  });
+  it("does not flag an encrypted/opaque ViewState", () => {
+    expect(ids(vs("9Rv3hQ2kZpLmNoPqRsTuVwXy"))).not.toContain(
+      "disclosure-aspnet-viewstate",
+    );
+  });
+  it("does not fire without a __VIEWSTATE field", () => {
+    expect(ids(ex({ resBody: "<html><form></form></html>" }))).not.toContain(
+      "disclosure-aspnet-viewstate",
+    );
+  });
+});

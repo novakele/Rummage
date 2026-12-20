@@ -10,6 +10,7 @@
  * no network/Node/DOM globals. Evidence is always a short redaction-safe label;
  * a trace/body is never dumped.
  */
+import { base64urlDecode } from "../crypto/bytes";
 import { defineCheck } from "../define";
 import { hashValue, hasTextBody, RFC1918_RE } from "../helpers";
 import type { Check, Observed } from "../types";
@@ -536,6 +537,36 @@ export const infodiscChecks: Check[] = [
             dedupe: "wsdl",
             confidence: "high",
             evidence: "WSDL/SOAP service description exposed.",
+          });
+      },
+    },
+  ),
+  defineCheck(
+    {
+      id: "disclosure-aspnet-viewstate",
+      title: "Unencrypted ASP.NET ViewState",
+      tier: "confirmed",
+      cwe: ["CWE-200"],
+      owasp: "A05:2021 Security Misconfiguration",
+    },
+    {
+      when: (o) => o.isHtml && o.resBody.includes("__VIEWSTATE"),
+      run: ({ o, emit }) => {
+        // ASP.NET renders <input ... name="__VIEWSTATE" ... value="<base64>">.
+        const m = /name="__VIEWSTATE"[^>]*?\bvalue="([^"]+)"/i.exec(o.resBody);
+        if (m === null) return;
+        // An *unencrypted* (LosFormatter) ViewState base64-decodes to bytes that
+        // begin with the format marker 0xFF 0x01; an encrypted ViewState is
+        // opaque and does not, so we only flag the readable (disclosing) case.
+        // Decoding the first few base64 chars is enough for the 2-byte marker.
+        const bytes = base64urlDecode((m[1] ?? "").slice(0, 8));
+        if (bytes === undefined || bytes.length < 2) return;
+        if (bytes[0] === 0xff && bytes[1] === 0x01)
+          emit({
+            dedupe: "viewstate",
+            confidence: "low",
+            evidence:
+              "`__VIEWSTATE` is unencrypted (readable server-side state) and its contents can be decoded. ViewState MAC/tamper-protection can't be confirmed passively.",
           });
       },
     },
