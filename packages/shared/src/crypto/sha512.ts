@@ -34,14 +34,24 @@ const K: readonly bigint[] = [
 ];
 
 const IV512: readonly bigint[] = [
-  0x6a09e667f3bcc908n, 0xbb67ae8584caa73bn, 0x3c6ef372fe94f82bn,
-  0xa54ff53a5f1d36f1n, 0x510e527fade682d1n, 0x9b05688c2b3e6c1fn,
-  0x1f83d9abfb41bd6bn, 0x5be0cd19137e2179n,
+  0x6a09e667f3bcc908n,
+  0xbb67ae8584caa73bn,
+  0x3c6ef372fe94f82bn,
+  0xa54ff53a5f1d36f1n,
+  0x510e527fade682d1n,
+  0x9b05688c2b3e6c1fn,
+  0x1f83d9abfb41bd6bn,
+  0x5be0cd19137e2179n,
 ];
 const IV384: readonly bigint[] = [
-  0xcbbb9d5dc1059ed8n, 0x629a292a367cd507n, 0x9159015a3070dd17n,
-  0x152fecd8f70e5939n, 0x67332667ffc00b31n, 0x8eb44a8768581511n,
-  0xdb0c2e0d64f98fa7n, 0x47b5481dbefa4fa4n,
+  0xcbbb9d5dc1059ed8n,
+  0x629a292a367cd507n,
+  0x9159015a3070dd17n,
+  0x152fecd8f70e5939n,
+  0x67332667ffc00b31n,
+  0x8eb44a8768581511n,
+  0xdb0c2e0d64f98fa7n,
+  0x47b5481dbefa4fa4n,
 ];
 
 /** SHA-512 family core; `iv` picks 512 vs 384, `outBytes` truncates the digest. */
@@ -78,7 +88,7 @@ function core(
       const s1 = rotr(b, 19n) ^ rotr(b, 61n) ^ (b >> 6n);
       w[i] = (w[i - 16]! + s0 + w[i - 7]! + s1) & MASK;
     }
-    let [a, b, c, d, e, f, g, hh] = h as bigint[];
+    let [a, b, c, d, e, f, g, hh] = h;
     for (let i = 0; i < 80; i += 1) {
       const S1 = rotr(e!, 14n) ^ rotr(e!, 18n) ^ rotr(e!, 41n);
       const ch = (e! & f!) ^ (~e! & MASK & g!);

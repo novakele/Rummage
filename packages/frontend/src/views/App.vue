@@ -34,6 +34,9 @@ const activeProbes = ref<ActiveProbeInfo[]>([]);
 const activeMaster = ref(false);
 const activeIds = ref<Set<string>>(new Set());
 
+const scanning = ref(false);
+const scanResult = ref("");
+
 interface Stored {
   enabled?: string[];
   activeMaster?: boolean;
@@ -85,6 +88,20 @@ function toggleActive(id: string): void {
 function setActiveMaster(on: boolean): void {
   activeMaster.value = on;
   persistActive();
+}
+
+async function rescan(): Promise<void> {
+  if (scanning.value) return;
+  scanning.value = true;
+  scanResult.value = "";
+  try {
+    const r = await sdk.backend.scanHistory();
+    scanResult.value = `Scanned ${r.scanned} request(s) from history — ${r.created} new finding(s).`;
+  } catch {
+    scanResult.value = "History scan failed — see the backend logs.";
+  } finally {
+    scanning.value = false;
+  }
 }
 
 function toggle(id: string): void {
@@ -145,6 +162,18 @@ onMounted(async () => {
         Offline; sends nothing.
       </span>
       <div class="flex-1"></div>
+      <span v-if="scanResult" class="text-caption text-fg-muted">{{
+        scanResult
+      }}</span>
+      <button
+        type="button"
+        class="rounded border border-line-subtle bg-surface-subtle px-2 py-1 text-caption hover:bg-surface-raised disabled:opacity-50"
+        :disabled="scanning"
+        title="Replay this project's already-captured traffic through the enabled passive checks (read-only; sends nothing)."
+        @click="rescan"
+      >
+        {{ scanning ? "Scanning…" : "Rescan history" }}
+      </button>
       <span class="text-caption text-fg-muted">
         {{ enabledCount }} / {{ checks.length }} checks enabled
       </span>

@@ -14,7 +14,10 @@ import { hmacSha256 } from "./crypto/sha256";
 import { hmacSha384, hmacSha512 } from "./crypto/sha512";
 
 /** HMAC JWS algorithms we can recompute (and therefore crack/forge) offline. */
-const HMAC_ALGS: Record<string, (k: readonly number[], m: readonly number[]) => number[]> = {
+const HMAC_ALGS: Record<
+  string,
+  (k: readonly number[], m: readonly number[]) => number[]
+> = {
   HS256: hmacSha256,
   HS384: hmacSha384,
   HS512: hmacSha512,

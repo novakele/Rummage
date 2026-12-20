@@ -44,7 +44,8 @@ const looksLikeSessionToken = (v: string): boolean => SESSION_TOKEN_RE.test(v);
 const REFERER_SESSION_RE =
   /[?&;](?:jsessionid|phpsessid|cfid|cftoken|asp\.net_sessionid)=/i;
 /** Ambiguous name in Referer, but only with a token-shaped value. */
-const REFERER_AMBIG_RE = /[?&;](?:sid|sessionid)=([A-Za-z0-9%._-]{16,})(?:[&;]|$)/i;
+const REFERER_AMBIG_RE =
+  /[?&;](?:sid|sessionid)=([A-Za-z0-9%._-]{16,})(?:[&;]|$)/i;
 
 /** Decode an F5 BIG-IP persistence cookie value → "ip:port", or undefined (#48). */
 const BIGIP_RE = /^(\d+)\.(\d{1,5})\.0000$/;

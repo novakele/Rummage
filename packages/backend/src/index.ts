@@ -167,6 +167,70 @@ function setActiveEnabled(
   activeProbes = new Set(ids);
 }
 
+/** Create native findings for one observed exchange (passive; sends nothing). */
+async function createPassive(
+  s: SDK<API>,
+  o: Observed,
+  request: Parameters<typeof s.findings.create>[0]["request"],
+): Promise<number> {
+  let created = 0;
+  for (const p of computeFindings(o)) {
+    try {
+      await s.findings.create({
+        title: p.title,
+        reporter: p.reporter,
+        request,
+        dedupeKey: p.dedupe,
+        description: p.description,
+      });
+      created += 1;
+    } catch {
+      // Dedup hit or save race — nothing sensitive to log; skip quietly.
+    }
+  }
+  return created;
+}
+
+/** Summary of a history rescan, returned to the config UI. */
+export interface HistoryScanResult {
+  scanned: number;
+  created: number;
+}
+
+/**
+ * Replay the project's already-captured traffic through the passive engine.
+ * Read-only: queries stored requests and creates findings (deduped), never
+ * sends. Caps total work so a huge project can't hang the backend.
+ *
+ * shortcut: caps at 20k exchanges; raise if a project legitimately exceeds it.
+ */
+async function scanHistory(sdk: SDK<API>): Promise<HistoryScanResult> {
+  const PAGE = 200;
+  const MAX = 20000;
+  let cursor: string | undefined;
+  let scanned = 0;
+  let created = 0;
+  for (;;) {
+    let q = sdk.requests.query().first(PAGE);
+    if (cursor !== undefined) q = q.after(cursor);
+    const conn = await q.execute();
+    for (const item of conn.items) {
+      if (item.response === undefined) continue;
+      scanned += 1;
+      let o: Observed;
+      try {
+        o = observe(toRaw(item.request, item.response));
+      } catch {
+        continue;
+      }
+      created += await createPassive(sdk, o, item.request);
+    }
+    if (!conn.pageInfo.hasNextPage || scanned >= MAX) break;
+    cursor = conn.pageInfo.endCursor;
+  }
+  return { scanned, created };
+}
+
 function listChecks(_sdk: SDK<API>): CheckInfo[] {
   return ALL_CHECKS.map((c) => ({
     id: c.id,
@@ -199,6 +263,7 @@ export type API = DefineAPI<{
   setActiveEnabled: typeof setActiveEnabled;
   listChecks: typeof listChecks;
   listActiveProbes: typeof listActiveProbes;
+  scanHistory: typeof scanHistory;
 }>;
 
 export type BackendEvents = Record<string, never>;
@@ -208,6 +273,7 @@ export function init(sdk: SDK<API>): void {
   sdk.api.register("setActiveEnabled", setActiveEnabled);
   sdk.api.register("listChecks", listChecks);
   sdk.api.register("listActiveProbes", listActiveProbes);
+  sdk.api.register("scanHistory", scanHistory);
 
   sdk.events.onInterceptResponse(async (s, request, response) => {
     // Never scan or act on our own active probes (recursion guard).
@@ -224,19 +290,7 @@ export function init(sdk: SDK<API>): void {
     }
 
     // --- Passive: read-only, sends nothing.
-    for (const p of computeFindings(o)) {
-      try {
-        await s.findings.create({
-          title: p.title,
-          reporter: p.reporter,
-          request,
-          dedupeKey: p.dedupe,
-          description: p.description,
-        });
-      } catch {
-        // Dedup hit or save race — nothing sensitive to log; skip quietly.
-      }
-    }
+    await createPassive(s, o, request);
 
     // --- Active: OPT-IN only. Idempotent, header-only, scope-checked probes.
     if (!activeMaster) return;

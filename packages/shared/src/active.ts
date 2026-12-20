@@ -8,8 +8,8 @@
  * Probes point only at a non-routable canary origin (`*.invalid`) so nothing
  * can ever be exfiltrated. See ACTIVE_CHECKS.md for the full catalog/roadmap.
  */
-import { base64urlEncode, utf8Bytes } from "./crypto/bytes";
 import { parseJwt } from "./crack";
+import { base64urlEncode, utf8Bytes } from "./crypto/bytes";
 import type { Confidence, Observed } from "./types";
 
 /** A non-routable origin we use to prove arbitrary-origin trust. */
