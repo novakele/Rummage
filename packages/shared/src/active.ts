@@ -8,6 +8,7 @@
  * Probes point only at a non-routable canary origin (`*.invalid`) so nothing
  * can ever be exfiltrated. See ACTIVE_CHECKS.md for the full catalog/roadmap.
  */
+import { base64urlEncode, utf8Bytes } from "./crypto/bytes";
 import { parseJwt } from "./crack";
 import type { Confidence, Observed } from "./types";
 
@@ -51,6 +52,16 @@ function bearerJwt(o: Observed): string | undefined {
   if (m === null) return undefined;
   const t = m[1]!;
   return parseJwt(t) !== undefined ? t : undefined;
+}
+
+/** Rewrite a JWT to the `alg:none` form (unsigned): same claims, empty sig. */
+export function algNoneToken(token: string): string {
+  const parts = token.split(".");
+  if (parts.length !== 3) return token;
+  const header = base64urlEncode(
+    utf8Bytes(JSON.stringify({ alg: "none", typ: "JWT" })),
+  );
+  return `${header}.${parts[1]!}.`;
 }
 
 /** Flip one character of a JWT's signature so it no longer verifies. */
@@ -151,6 +162,28 @@ export const ACTIVE_PROBES: readonly ActiveProbe[] = [
       return {
         confidence: "high",
         evidence: `A JWT with a corrupted signature was still accepted (HTTP ${probe.status}) — the signature is not being verified.`,
+      };
+    },
+  },
+  {
+    id: "active-jwt-alg-none",
+    title: "JWT alg:none is accepted (confirmed)",
+    cwe: ["CWE-347"],
+    owasp: "A02:2021 Cryptographic Failures",
+    applies: (o) =>
+      idempotent(o) && ok2xx(o.status) && bearerJwt(o) !== undefined,
+    build: (o) => ({
+      setHeaders: [["Authorization", `Bearer ${algNoneToken(bearerJwt(o)!)}`]],
+    }),
+    judge: (probe, original) => {
+      if (probe.status !== original.status || !ok2xx(probe.status))
+        return undefined;
+      return {
+        confidence: "high",
+        evidence: `An unsigned \`alg:none\` JWT was still accepted (HTTP ${probe.status}) — the server does not require a valid signature (auth bypass).`,
+        notes: [
+          "Forge any identity/role by editing claims and setting alg:none — no secret needed.",
+        ],
       };
     },
   },

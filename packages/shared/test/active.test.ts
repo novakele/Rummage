@@ -141,3 +141,28 @@ describe("active-jwt-sig-not-validated", () => {
     expect(p.judge(observe(ex({ status: 401 })), original)).toBeUndefined();
   });
 });
+
+describe("active-jwt-alg-none", () => {
+  const p = probe("active-jwt-alg-none");
+  const jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc";
+  const original = observe(
+    ex({ reqHeaders: { Authorization: [`Bearer ${jwt}`] }, status: 200 }),
+  );
+
+  it("applies to a 2xx GET carrying a bearer JWT", () => {
+    expect(p.applies(original)).toBe(true);
+  });
+  it("rewrites to an unsigned alg:none token (empty sig, same claims)", () => {
+    const h = p.build(original).setHeaders![0]![1];
+    // {"alg":"none","typ":"JWT"} header, original payload, empty signature.
+    expect(h).toBe("Bearer eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiIxIn0.");
+  });
+  it("confirms when the unsigned token is still accepted", () => {
+    expect(p.judge(observe(ex({ status: 200 })), original)?.confidence).toBe(
+      "high",
+    );
+  });
+  it("is silent when the unsigned token is rejected", () => {
+    expect(p.judge(observe(ex({ status: 401 })), original)).toBeUndefined();
+  });
+});
