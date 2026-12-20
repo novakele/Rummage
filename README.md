@@ -15,17 +15,18 @@ run a stack of plugins. Rummage is the one-stop shop.
 
 ## Why people ask "how did Burp never do it this way?"
 
-- **284 checks, one plugin, native findings.** Headers, cookies, CORS, caching,
+- **299 checks, one plugin, native findings.** Headers, cookies, CORS, caching,
   transport, JWT, OAuth/OIDC, SAML, secrets, PII, information disclosure, exposed
   files, tech fingerprinting, HTTP methods, serialized blobs, injection
   indicators, GraphQL, JSONP/XSSI, CSRF, client-side sinks, modern security
-  headers and the OWASP API Top 10 — all consolidated, all deduped, all in one
-  place.
+  headers and the OWASP API Top 10 — all consolidated, all deduped, and grouped
+  by family in the Findings panel (`Rummage: Secrets`, `Rummage: Auth & tokens`…).
 - **It cracks and forges tokens, offline.** Rummage recomputes HMAC signatures
-  itself and tests every JWT it sees against a list of weak/default signing
-  secrets. When one matches it hands you the **recovered key** and a
-  **ready-to-use forged token** — right in the finding. No `jwt_tool`, no copy-
-  paste, no leaving Caido. (Pure, offline, nothing sent.)
+  itself (HS256/384/512) and tests every JWT it sees against ~200 bundled
+  weak/default secrets — plus any target-specific secrets you add in the config
+  UI. When one matches it hands you the **recovered key** and a **ready-to-use
+  forged token** — right in the finding. No `jwt_tool`, no copy-paste, no leaving
+  Caido. (Pure, offline, nothing sent.)
 - **End-of-life answers, not just version guesses.** When Rummage fingerprints a
   component it tells you the **release date, the EOL date, and the latest
   version** from a bundled endoflife.date snapshot — so "jQuery 1.12.4" becomes
@@ -38,9 +39,13 @@ run a stack of plugins. Rummage is the one-stop shop.
   **checksum-gated** (Luhn/IBAN/ABA/VIN/NPI), not naive regex.
 - **Opt-in active confirmation.** Turn on the Active tier and Rummage will send
   **one** idempotent, header-only, in-scope request to turn a candidate into a
-  confirmation — "the JWT signature isn't actually checked," "CORS reflects any
-  origin," "this endpoint serves data with no credentials." Off by default;
-  Rummage sends nothing until you say so.
+  confirmation — "the JWT signature isn't actually checked," "`alg:none` is
+  accepted," "CORS reflects any origin," "this endpoint serves data with no
+  credentials." Five safe probes; off by default; Rummage sends nothing until you
+  say so.
+- **Rescan on demand.** A "Rescan history" button replays the project's
+  already-captured traffic through the passive engine (read-only, deduped), so
+  you catch issues in requests you proxied before enabling Rummage.
 
 ## The flagship: weak-secret JWTs
 
@@ -49,8 +54,8 @@ run a stack of plugins. Rummage is the one-stop shop.
 *Every finding carries CWE · OWASP · a confidence degree and no severity, beside the exact request/response. The weak-secret JWT finding additionally embeds the recovered key and a forged token.*
 
 Rummage spots every JWT in a request or response (bearer header, cookie, body),
-and for each HS256 token it recomputes the signature against a bundled list of
-weak/default secrets (`secret`, `changeme`, `your-256-bit-secret`, framework
+and for each HS256/384/512 token it recomputes the signature against a bundled
+list of weak/default secrets (`secret`, `changeme`, `your-256-bit-secret`, framework
 defaults, …). On a hit, the finding contains:
 
 - the **recovered signing key**, and
@@ -118,7 +123,7 @@ tiers/checks run; findings appear in Caido's **Findings** panel as you browse.
 
 ```sh
 pnpm install
-pnpm test        # 362 unit tests
+pnpm test        # 389 unit tests
 pnpm typecheck
 pnpm lint
 pnpm build       # produces dist/ + plugin_package.zip

@@ -30,9 +30,9 @@ Feedback loops. "What else could we add (in scope)?" Follow Caido store rules. S
 - [ ] P2 §7/§8 JWT + framework-cookie crack-and-forge (the flagship)
 - [x] P3 Candidate + Info checks shipped default-off (tier gates); per-finding confidence degree
       (high/medium/low) in every finding via renderFinding.
-- [x] P2b/ACTIVE Opt-in active probes — pure trigger/build/judge in shared/active.ts (4 safe probes:
-      CORS arbitrary-origin, CORS null-origin, missing-authorization, JWT-sig-not-validated), all
-      idempotent GET/HEAD + header-only. Backend executes them DEFAULT-OFF, scope-checked
+- [x] P2b/ACTIVE Opt-in active probes — pure trigger/build/judge in shared/active.ts (5 safe probes:
+      CORS arbitrary-origin, CORS null-origin, missing-authorization, JWT-sig-not-validated, JWT alg:none),
+      all idempotent GET/HEAD + header-only. Backend executes them DEFAULT-OFF, scope-checked
       (sdk.requests.inScope), recursion-guarded (X-Rummage-Probe marker), deduped per endpoint.
       15 unit tests on the pure logic. SENDING not yet validated against a live Caido — do in P7.
 - [x] P4 EOL enrichment — bundled endoflife.date-style snapshot (data/eol.ts, 12 products) + pure
@@ -52,6 +52,10 @@ Feedback loops. "What else could we add (in scope)?" Follow Caido store rules. S
       (hsts-weak, pass/sid param names, IBAN/Twilio→candidate, SSTI/deser/nosql error regexes anchored,
       source-code anchored to body start, open-redirect external-only, reflected-header auto-header skip,
       EOL letter-suffix). 284 checks, 362 tests green. Product-decision notes deferred to P9.
+- [x] P10 ENHANCEMENT PASS (2026-12-20, post-push): FP reductions (sid/sessionid value-gated,
+      csrf precision gate, mixed-content link rels); HS384/512 crack (BigInt SHA-512, NIST vectors);
+      +15 prefix-anchored secret patterns + weak-JWT list→194; EOL→33 products; active alg:none probe;
+      Rescan-history button; custom weak-secret editor; per-family reporters. 299 checks, 389 tests green.
 - [x] P7 VM validation on dva-docker (real services). TWO rigs (scripts/vm-*.mjs):
       (1) engine-over-real-traffic: ran observe+scan over live responses from 12 DVA endpoints
           (DVWA, Mutillidae, WebGoat, VAmPI, DVGA, SimpleSAMLphp) — 0 exceptions, 33 checks fired,
