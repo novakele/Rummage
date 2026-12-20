@@ -3,7 +3,8 @@
 Everything flaggable from an **observed request+response pair** (Rummage sends nothing).
 Synthesised from six source sweeps: OWASP WSTG, ZAP passive rules, Burp Scanner issue
 definitions, nuclei/Nikto/retire.js, gitleaks/detect-secrets secret corpora, and
-JWT/cookie-crypto references. This is deliberately over-inclusive — we prune from here.
+JWT/cookie-crypto references, then two adversarial completeness passes (§24b).
+This is deliberately over-inclusive (~320 checks) — we prune from here.
 
 ## Tiers (every source converged on this split — it decides the default UX)
 - **[C] Confirmed** — deterministic, low false-positive. A cracked secret, a missing
@@ -28,6 +29,7 @@ JWT/cookie-crypto references. This is deliberately over-inclusive — we prune f
 - **Surface vs finding** — `kid`/`jku`/`x5u`/`jwk`, SAML XSW shape are attack *surfaces*;
   keep them out of the findings count (or a separate "surface" view).
 - **Crack HS* / known-key only** — never claim RS/ES/PS JWT is crackable.
+- **Some checks fire only on an observed triggering request** (TRACE #191, introspection #232, `${7*7}` #204, unauth mutation #239, dangerous method #190) — they won't surface on normal browsing; label them so.
 - No severity shown (your call). CWE + OWASP 2021 in the finding description when applicable.
 
 Legend: **Where** r=request, R=response. OWASP = Top 10 2021.
@@ -46,7 +48,7 @@ Legend: **Where** r=request, R=response. OWASP = Top 10 2021.
 |7|CSP allows `data:`/`blob:` script|C|693|A05|script-src includes `data:`/`blob:`|
 |8|CSP missing default-src|?|693|A05|no default-src and no fallback coverage|
 |9|CSP missing object-src/base-uri|?|693|A05|object-src≠'none'; base-uri unset|
-|10|CSP missing frame-ancestors|C|1021|A05|no frame-ancestors (clickjacking gap)|
+|10|CSP missing frame-ancestors|i|1021|A05|real gap only if `X-Frame-Options` also absent (then see #12) — don't fire when XFO present|
 |11|CSP allows script from JSONP-capable host|?|693|A05|script-src lists a host serving reflected JSONP (bypass) — **your example**|
 |12|Missing anti-clickjacking|C|1021|A05|no `X-Frame-Options` AND no CSP frame-ancestors on HTML|
 |13|Weak/invalid X-Frame-Options|C|1021|A05|not DENY/SAMEORIGIN, or deprecated ALLOW-FROM|
@@ -57,7 +59,7 @@ Legend: **Where** r=request, R=response. OWASP = Top 10 2021.
 |18|Missing/weak Referrer-Policy|?|200|A05|absent or `unsafe-url`|
 |19|Missing Permissions-Policy|i|693|A05|no Permissions-Policy on HTML|
 |20|Deprecated Feature-Policy|i|16|A05|`Feature-Policy` present|
-|21|X-XSS-Protection: 0|i|693|A05|legacy filter explicitly off|
+|21|X-XSS-Protection: `1; mode=block`|i|693|A05|modern guidance is `0`; the legacy auditor itself enables XS-Leaks — flag `1`, not `0`|
 |22|Missing COOP/COEP/CORP|i|693|A05|site-isolation headers absent|
 |23|Duplicate/conflicting security headers|?|16|A05|two differing XFO/CSP/HSTS|
 |24|Content-Type missing|C|345|A05|body present, no Content-Type|
@@ -87,7 +89,7 @@ Legend: **Where** r=request, R=response. OWASP = Top 10 2021.
 |40|Invalid SameSite value|C|1275|A05|not Strict/Lax/None|
 |41|`__Secure-`/`__Host-` prefix misuse|C|565|A05|prefix without its required attrs|
 |42|Overly broad cookie Domain/Path|?|565|A05|auth cookie scoped to parent domain|
-|43|Session ID in URL|C|598|A07|`jsessionid`/`phpsessid`/`sid`/`sessionid` in path/query|
+|43|Session ID in URL|C|598|A07|`jsessionid`/`phpsessid`/`sid`/`sessionid`/`CFID`/`CFTOKEN`/`ASP.NET_SessionId`/`.ASPXAUTH` in path/query|
 |44|Session ID in Referer|C|598|A07|session token in outbound Referer|
 |45|Persistent/long-lived session cookie|?|613|A07|far-future Expires/Max-Age on session token|
 |46|Cookie value reflected from input|?|565|A03|request param value appears verbatim in Set-Cookie|
@@ -112,7 +114,7 @@ Legend: **Where** r=request, R=response. OWASP = Top 10 2021.
 |57|Form posts to http:// |C|319|A02|`<form action="http://">` on https page|
 |58|Form posts cross-origin|?|346|A04|form action to a different origin|
 |59|Insecure WebSocket|?|319|A02|`ws://` referenced|
-|60|Weak crypto/signature marker|i|327|A02|known weak-sig token markers (e.g. Telerik)|
+|60|*(removed — merged into #92 Telerik)*|—|—|—|—|
 
 ## 6. Authentication & credentials in transit
 | # | Check | Tier | CWE | OWASP | Signal |
@@ -122,9 +124,9 @@ Legend: **Where** r=request, R=response. OWASP = Top 10 2021.
 |63|Bearer token over HTTP|C|319|A02|`Authorization: Bearer` on http|
 |64|Credentials in URL/query|C|598|A02|`password=`/`pwd=` in query|
 |65|Userinfo in URL|C|522|A02|`https://user:pass@host`|
-|66|Password submitted via GET|C|598|A04|password param with method=GET|
+|66|Password submitted via GET|C|598|A02|password param with method=GET (logged/cached/referer-leaked)|
 |67|Password reflected in later response|?|200|A04|a submitted password value appears in a response body|
-|68|Password field autocomplete on|i|522|A07|`type=password` without autocomplete off/new-password|
+|68|Password field autocomplete on|i|522|A07|near-obsolete (browsers ignore it; password managers need it) — likely prune|
 |69|Form scheme downgrade/upgrade|C|319|A02|page vs form-action scheme mismatch|
 |70|Basic auth present (note, even over TLS)|i|522|A07|credentials replayed every request (base64 ≠ encryption)|
 
@@ -263,7 +265,7 @@ Ship the **gitleaks** (MIT) prefix corpus (~220 providers) + **detect-secrets** 
 |170|server-status/server-info|C|200|A05|`Apache Server Status`/`nginx_status`|
 |171|Spring Boot Actuator|C|200|A05|`/actuator/env`/`/heapdump`/health JSON|
 |172|Swagger/OpenAPI/API docs|?|200|A05|`swagger-ui`/`"openapi":"3`/`/v2/api-docs`|
-|173|crossdomain/clientaccesspolicy|C|942|A05|(see §2)|
+|173|crossdomain/clientaccesspolicy|—|—|—|*(dup of #35 — dedupe, don't double-count)*|
 |174|`.well-known` leaks|i|200|A05|openid-configuration internal issuer, app-site-association internal routes|
 |175|robots.txt/sitemap sensitive paths|i|200|A05|`Disallow:` to `/admin`,`/backup`|
 |176|Editor/IDE artifacts|C|538|A05|`/.vscode/`/`/.idea/workspace.xml`/`.project`|
@@ -285,8 +287,7 @@ Ship the **gitleaks** (MIT) prefix corpus (~220 providers) + **detect-secrets** 
 |184|Technology fingerprint (substrate)|i|200|A05|Server/X-Powered-By/meta-generator/cookie-name/JS-global/favicon-hash/CMS-path → tag host|
 |185|Vulnerable JS library → CVE|?|1104|A06|retire.js uri/filename/content-version/filehash → CVE ranges|
 |186|Outdated server/app → CVE|?|1035|A06|Apache 2.4.49, nginx<x, Jira/GitLab/Jenkins/WordPress version → CVE (probabilistic — "version suggests")|
-|187|EOL/unmaintained JS library|?|1104/1329|A06|lib at an end-of-life version even with **no CVE**: jQuery 1.x/2.x, AngularJS (1.x, EOL 2022), Moment.js (legacy/deprecated), Backbone, Bower-delivered libs, Flash/Silverlight widgets|
-|187b|EOL/unsupported runtime/platform|?|1104/1329|A06|PHP≤7.x, Python 2, Java 6/7, Node EOL, old .NET, ASP classic — via banner/meta/path|
+|187|EOL/unmaintained component (library OR runtime), even with **no CVE**|?|1104/1329|A06|JS libs: jQuery 1.x/2.x, AngularJS (EOL 2022), Moment.js, Backbone, Bower; runtimes: PHP≤7.x, Python 2, Java 6/7, Node EOL, old .NET / ASP classic — via src/version string/banner/meta|
 |188|WAF/CDN/LB fingerprint|i|200|A05|cf-ray/Incapsula/Akamai/AWSALB markers|
 |189|ETag inode disclosure|i|200|A05|Apache `ETag "inode-size-time"`|
 
@@ -344,13 +345,13 @@ Ship the **gitleaks** (MIT) prefix corpus (~220 providers) + **detect-secrets** 
 |226|Mass-assignment param|?|915|A08|client body carries `role/isAdmin/permissions/account_id/verified/price`|
 |227|IDOR/BOLA id|?|639|A01|raw sequential/numeric/GUID object id in path/query|
 |228|Debug/admin toggle param|?|489|A05|`debug=`/`test=`/`admin=`/`trace=` present|
-|229|Cloud-metadata reference|C|918|A10|`169.254.169.254`/`metadata.google.internal`/`100.100.100.200`|
-|230|Prototype-pollution param shape|C|1321|A03|`__proto__`/`constructor[prototype]` keys in input|
+|229|Cloud-metadata reference|?|918|A10|`169.254.169.254`/`metadata.google.internal`/`100.100.100.200` present (surface, not confirmed)|
+|230|Prototype-pollution param shape|?|1321|A03|`__proto__`/`constructor[prototype]` keys (presence, not confirmed)|
 
 ## 21. GraphQL
 | # | Check | Tier | CWE | OWASP | Signal |
 |--|--|--|--|--|--|
-|231|GraphQL endpoint detected|i|—|—|`/graphql`, body `{"query":`|
+|231|GraphQL endpoint detected|i|200|A05|`/graphql`, body `{"query":`|
 |232|Introspection enabled|C|200|A05|response returns populated `__schema`|
 |233|Field-suggestion leakage|C|200|A05|error `Did you mean "<field>"?`|
 |234|Verbose GraphQL errors|C|209|A05|resolver paths/DB errors in `errors[]`|
@@ -395,6 +396,114 @@ Ship the **gitleaks** (MIT) prefix corpus (~220 providers) + **detect-secrets** 
 |261|Autocomplete on sensitive non-password field|i|522|A07|CC/SSN field without autocomplete off|
 |262|Cross-domain Referer leakage|?|200|A01|outbound link/image while URL carries token/session|
 |263|Inline JS secrets/endpoints|?|200|A05|API keys/internal URLs/debug flags in served JS (→ §11)|
+
+---
+
+## 24b. Net-new from the adversarial completeness passes (two agents, deduped)
+Both agents independently confirmed the above is ~95% complete; these are the genuine gaps.
+
+### Headers / policy
+| # | Check | Tier | CWE | OWASP | Signal |
+|--|--|--|--|--|--|
+|265|**NTLM/Negotiate leaks internal AD identity** ⚡|C|200|A05|`WWW-Authenticate: NTLM <b64>` Type-2 (starts `TlRMTVNTUAAC`) decodes to NetBIOS/DNS domain+host, forest, OS — offline decode of an observed 401. Strongest single add.|
+|266|Server-Timing backend leak|i|200|A05|backend/db/cache metric names or timings on unauth resp|
+|267|NEL / Report-To / Reporting-Endpoints internal collector|i|200|A05|reporting endpoint is an internal/non-public host|
+|268|Via / Alt-Svc / Link-preload internal host disclosure|i|497|A05|internal hostname in `Via`/`Alt-Svc`/`Link: rel=preload/preconnect`|
+|269|`Timing-Allow-Origin: *`|i|200|A05|opens cross-origin resource timing (XS-Leaks)|
+|270|Permissions-Policy grants sensitive feature to `*`|i|693|A05|e.g. `geolocation=*` (distinct from *missing* #19)|
+|271|CSP delivered via `<meta>` only|i|693|A05|`<meta http-equiv=CSP>` → frame-ancestors/sandbox/report-uri silently ignored|
+|272|CSP missing `form-action`|?|693|A05|not covered by default-src (form-hijack)|
+|273|CSP missing Trusted-Types|i|79|A05|no `require-trusted-types-for 'script'`|
+|274|CSP nonce weak/reused|?|330/693|A05|nonce reused across responses / <128-bit / predictable (needs history)|
+|275|Clear-Site-Data absent on logout|i|613|A05|logout 200 doesn't clear cookies/storage|
+|276|Obsolete/edge hardening headers|i|16/693|A05|bundle: `Expect-CT`/`Public-Key-Pins` present (obsolete); `Accept-CH` over-broad; `Origin-Agent-Cluster`/`Document-Policy`/`X-DNS-Prefetch-Control`/`X-Permitted-Cross-Domain-Policies` missing|
+
+### CORS
+| # | Check | Tier | CWE | OWASP | Signal |
+|--|--|--|--|--|--|
+|277|Reflected ACAO without `Vary: Origin` + cacheable|?|346|A05|CORS cache poisoning|
+|278|Private Network Access CORS allowed|?|346|A05|`Access-Control-Allow-Private-Network: true`|
+
+### API security (OWASP API Top 10)
+| # | Check | Tier | CWE | OWASP | Signal |
+|--|--|--|--|--|--|
+|279|Deprecation/Sunset header on live endpoint|i|477|A09|`Deprecation: true`/`Sunset:` still serving|
+|280|API version sprawl / internal endpoints|i|1059|A05|`/v1 /v2 /internal /beta` of same resource in history|
+|281|Missing rate-limit headers on API family|i|770|A04|no `RateLimit*`/`Retry-After` (weak; you asked)|
+|282|Excessive data exposure / BOPLA fields|?|213|A01|JSON object returns `password_hash`/`is_admin`/`salt`/`ssn`/`_id` beyond need|
+|283|Password hash in response body|?|522|A04|`$2a$`/`$2b$`/`$argon2`/PBKDF2/32-hex NTLM in a user object|
+|284|SCIM user endpoint exposing identities|?|200|A01|`application/scim+json`, `/scim/v2/Users`|
+|285|WordPress REST user enumeration|?|200|A01|`/wp-json/wp/v2/users` returns id/name/slug array (direct dump, not diff-based)|
+
+### Protocols / content types
+| # | Check | Tier | CWE | OWASP | Signal |
+|--|--|--|--|--|--|
+|286|gRPC / gRPC-Web endpoint + verbose `grpc-message`|?|200|A05|`Content-Type: application/grpc(-web)`, `grpc-status`/`grpc-message`|
+|287|OData endpoint / `$metadata` schema|?|200|A05|`OData-Version` header, `?$metadata` EDMX, `$filter/$expand`|
+|288|XML-RPC endpoint reachable (+`X-Pingback`)|?|918|A10|`xmlrpc.php`/`<methodResponse>` (SSRF/brute amplification)|
+|289|Server-Sent Events stream|i|200|A05|`Content-Type: text/event-stream` unauth|
+|290|Protobuf body (non-gRPC)|i|200|A05|`application/x-protobuf` fingerprint|
+
+### Exposed infra / data services (the panel+API family)
+| # | Check | Tier | CWE | OWASP | Signal |
+|--|--|--|--|--|--|
+|291|Open cloud-storage bucket listing|C|266|A05|`<ListBucketResult`(S3)/`<EnumerationResults`(Azure)/GCS list XML|
+|292|Prometheus `/metrics` exposed|C|200|A05|`text/plain` with `# HELP`/`# TYPE` lines|
+|293|Unauth infra/data-service API — FAMILY|C/?|200|A05|Elasticsearch `"You Know, for Search"`, etcd `{"etcdserver":`, Consul `/v1/kv`, k8s `{"kind":"APIVersions"`, Docker `/version`, Kong admin, RabbitMQ `/api/overview`, Go `/debug/pprof/`, Node inspector `/json`, Firebase RTDB `.json`, Harbor/MinIO/Airflow/Spark/Hadoop — build from nuclei exposed-panels|
+|294|Subdomain-takeover fingerprint|?|350|A05|dangling-service response strings (can-i-take-over-xyz corpus)|
+
+### Secrets / config files (extend §11/§14)
+| # | Check | Tier | CWE | OWASP | Signal |
+|--|--|--|--|--|--|
+|295|`terraform.tfstate`/`.tfvars` exposed|C|538|A05|`"terraform_version"` JSON — plaintext secrets inside|
+|296|kubeconfig / Docker `config.json` auth|C|538|A05|kube `apiVersion: v1`+tokens, or `"auths":{…"auth":"<b64>"}`|
+|297|Cred-bearing dotfiles|C|538|A05|`.npmrc` `_authToken`, `.pypirc`, `.netrc`, `.git-credentials`, `.bash_history`|
+|298|App config with DB creds|C|538|A05|`wp-config.php`, Joomla `configuration.php`, Magento `local.xml`, Jenkins `credentials.xml` (enriches #162)|
+|299|`.pac` proxy auto-config|?|200|A05|`function FindProxyForURL` + internal hosts|
+|300|Firebase config / open RTDB URL|?|200|A05|`databaseURL:"https://*.firebaseio.com"` config object in JS|
+|301|Sentry/Rollbar DSN in JS|?|—|A09|`https://<key>@o<org>.ingest.sentry.io/<proj>` (verify not already in gitleaks corpus)|
+|302|Analytics/admin write keys|?|798|A02|Segment write key, Mixpanel token, **Algolia admin** (not search) key|
+|303|Hardcoded crypto IV/salt/key in JS|?|329/330|A02|literal `iv:`/`salt:`/key with CryptoJS/WebCrypto|
+|304|Cloud-storage bucket URL reference|i|200|A05|`s3.amazonaws.com/<bucket>`/`storage.googleapis.com`/`*.blob.core.windows.net` (open-bucket/SSRF lead)|
+|305|Crypto wallet seed/mnemonic|?|312|A02|BIP-39 12/24-word mnemonic, `xprv`|
+
+### Client-side (HTML/JS)
+| # | Check | Tier | CWE | OWASP | Signal |
+|--|--|--|--|--|--|
+|306|Import map → untrusted cross-origin module|?|829|A08|`<script type="importmap">` to external CDN|
+|307|SRI silently unenforced|?|353|A08|`integrity` on cross-origin resource **without `crossorigin` attr**; or `modulepreload` no integrity (refines #247)|
+|308|SRI weak hash|i|328|A08|`integrity="sha1-…"`/md5|
+|309|Credentialed fetch/XHR to third-party|?|200|A01|`fetch(...,{credentials:'include'})` to cross-origin host|
+|310|Service-worker broad scope|?|16|A05|`register('/sw.js',{scope:'/'})` + broad `Service-Worker-Allowed`|
+|311|DOM clobbering markers|?|79|A03|sink reads `document.<name>`/`window.<name>` (noisy)|
+
+### Serialized formats (extend §19)
+| # | Check | Tier | CWE | OWASP | Signal |
+|--|--|--|--|--|--|
+|312|AMF / BlazeDS endpoint|?|502|A08|`Content-Type: application/x-amf` (Flex/BlazeDS deserialization)|
+|313|GWT-RPC serialized payload|i|502|A08|`text/x-gwt-rpc`, `|`-delimited `7|0|…`, `//OK`/`//EX`|
+|314|node-serialize payload|C|502|A08|marker `_$$ND_FUNC$$_` in a body value|
+
+### Output handling / PII (extend §12/§18)
+| # | Check | Tier | CWE | OWASP | Signal |
+|--|--|--|--|--|--|
+|315|CSV/formula injection in export|?|1236|A03|`text/csv` cell begins `= + - @`/tab/CR from user input|
+|316|Reflected File Download (RFD)|?|494|A03|reflected content + `Content-Disposition: attachment` permissive `.bat/.cmd` name (extends #203)|
+|317|One-time token in URL|?|598|A07|`reset_token=`/`verify=`/`invite=` magic-link in path/query/Referer|
+|318|Sensitive custom auth header over cleartext|C|319|A02|`X-Api-Key`/`apikey`/`X-Auth-Token` on `http://` (beyond Bearer #63)|
+|319|Additional regulated PII|?|359|A02|driver's licence, VIN, tax ID (EIN/VAT/TIN), biometric templates (`faceprint`/`voiceprint`)|
+
+### GraphQL / dev consoles (extend §21)
+| # | Check | Tier | CWE | OWASP | Signal |
+|--|--|--|--|--|--|
+|320|GraphiQL / Playground / Altair IDE exposed|?|200|A05|IDE HTML at `/graphql` (distinct from introspection #232)|
+|321|Apollo tracing / `extensions.tracing`|i|200|A05|resolver timings/paths in response `extensions`|
+
+### Legacy / enterprise surface (extend §15/§182)
+| # | Check | Tier | CWE | OWASP | Signal |
+|--|--|--|--|--|--|
+|322|Enterprise app surface/fingerprint|?|200|A05|ColdFusion `CFID/CFTOKEN`/cfdebug, Struts `S2-`/OGNL, WebLogic `/console`//`wls-wsat`, AEM `/crx`//`system/console`, SharePoint `MicrosoftSharePointTeamServices`, Citrix/NetScaler `/vpn/`, SAP `/sap/bc/`/`MYSAPSSO2`, Lotus Domino `names.nsf`, DotNetNuke|
+|323|Device/BMC default-admin panels|?|1392|A07|iLO/iDRAC/IPMI/NAS/VoIP/router/printer/camera login fingerprints (enriches #182)|
 
 ---
 
