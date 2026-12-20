@@ -13,8 +13,20 @@ version; plan a way to keep the list current. Use the dva-docker VM + containers
 Feedback loops. "What else could we add (in scope)?" Follow Caido store rules. Swarm it.
 
 ## Plan & phase status
-- [ ] P0 Scaffold monorepo (mirror TokenSwap), engine core, decoders, findings wiring, green build
-- [ ] P1 ~120 [C] Confirmed checks + unit tests
+- [x] P0 Scaffold + engine + decoders + findings wiring + config UI — GREEN (commit a693172).
+      lint+typecheck+7 tests+build (plugin_package.zip) all pass. §1 headers family (14) done as template.
+- [x] P1 remaining passive checks — 13-agent swarm authored all families; integrated, wired,
+      and GREEN. **288 checks total** (111 Confirmed/default-on, 135 Candidate, 42 Info), all ids
+      unique, 341 unit tests pass, typecheck + lint + plugin build all green. Integration fixes:
+      jwt.ts `*/`-in-comment, filesdefaults regex paren, pii keyed() quoted-value spaces (SIN),
+      + ~12 strict-lint touch-ups.
+- [x] P2 flagship crack-and-forge — JWT HS256 DONE in new files, self-checked (RFC 4231 HMAC
+      vector + crack/forge round-trip + e2e check): crypto/sha256.ts, crypto/bytes.ts, crack.ts,
+      data/weak-secrets.ts (~60 starter secrets), checks/weaksecret.ts, test/crack.test.ts.
+      Deferred (documented, next slice): HS384/HS512 (need SHA-384/512); Flask/itsdangerous
+      (HMAC-SHA1 + django/hmac key-derivation), Rails (AES-CBC/GCM), Express keygrip, Laravel —
+      each reimplemented from public specs, NEVER from badsecrets (AGPL). Full wallarm jwt-secrets
+      corpus to bundle as a data file later.
 - [ ] P2 §7/§8 JWT + framework-cookie crack-and-forge (the flagship)
 - [ ] P3 [?] Candidate + [i] Info checks (default-off) + confidence degree
 - [ ] P4 EOL enrichment (endoflife.date + retire.js snapshot + refresh script)

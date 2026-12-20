@@ -1,12 +1,44 @@
 import type { Check } from "../types";
 
+import { clientsideChecks } from "./clientside";
+import { cookiesChecks } from "./cookies";
+import { corsCacheChecks } from "./corscache";
+import { filesDefaultsChecks } from "./filesdefaults";
+import { fingerprintChecks } from "./fingerprint";
+import { graphqlJsonpChecks } from "./graphqljsonp";
 import { headerChecks } from "./headers";
+import { infodiscChecks } from "./infodisc";
+import { injectionChecks } from "./injection";
+import { jwtChecks } from "./jwt";
+import { methodsSerialChecks } from "./methodsserial";
+import { oauthSamlChecks } from "./oauthsaml";
+import { piiChecks } from "./pii";
+import { secretsChecks } from "./secrets";
+import { transportAuthChecks } from "./transportauth";
+import { weakSecretChecks } from "./weaksecret";
 
 /**
- * The whole catalog. Each family is appended here. A test asserts ids are unique.
- * Families land in waves (see SPEC.md §6); this list grows as they do.
+ * The whole catalog. A test asserts ids are unique. Order roughly follows the
+ * CHECKS.md sections; it only affects the order findings are emitted.
  */
-export const ALL_CHECKS: readonly Check[] = [...headerChecks];
+export const ALL_CHECKS: readonly Check[] = [
+  ...headerChecks,
+  ...cookiesChecks,
+  ...corsCacheChecks,
+  ...transportAuthChecks,
+  ...jwtChecks,
+  ...oauthSamlChecks,
+  ...weakSecretChecks,
+  ...secretsChecks,
+  ...piiChecks,
+  ...infodiscChecks,
+  ...filesDefaultsChecks,
+  ...fingerprintChecks,
+  ...methodsSerialChecks,
+  ...injectionChecks,
+  ...graphqlJsonpChecks,
+  ...clientsideChecks,
+];
 
 /** Checks enabled by default: the Confirmed tier only (FP safety valve). */
 export const defaultEnabled = (
