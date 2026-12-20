@@ -81,6 +81,51 @@ interface FindingPayload {
   title: string;
   dedupe: string;
   description: string;
+  reporter: string;
+}
+
+/** checkId prefix → family, so findings group in Caido's native panel by area. */
+const FAMILY: Record<string, string> = {
+  secret: "Secrets",
+  jwt: "Auth & tokens",
+  oauth: "Auth & tokens",
+  saml: "Auth & tokens",
+  auth: "Auth & tokens",
+  cookie: "Cookies & sessions",
+  cors: "CORS & caching",
+  cache: "CORS & caching",
+  transport: "Transport & TLS",
+  hsts: "Transport & TLS",
+  hdr: "Security headers",
+  csp: "Security headers",
+  xfo: "Security headers",
+  xcto: "Security headers",
+  referrer: "Security headers",
+  permissions: "Security headers",
+  clickjacking: "Security headers",
+  content: "Security headers",
+  pii: "Info disclosure",
+  disclosure: "Info disclosure",
+  file: "Exposed files & defaults",
+  default: "Exposed files & defaults",
+  inject: "Injection",
+  xss: "Injection",
+  param: "Injection",
+  csrf: "Injection",
+  graphql: "API & methods",
+  jsonp: "API & methods",
+  api: "API & methods",
+  method: "API & methods",
+  serial: "API & methods",
+  proto: "API & methods",
+  client: "Client-side",
+  tech: "Tech stack & EOL",
+};
+
+/** The grouped reporter for a finding, e.g. "Rummage: Secrets". */
+function familyReporter(checkId: string): string {
+  const family = FAMILY[checkId.split("-", 1)[0] ?? ""];
+  return family === undefined ? "Rummage" : `Rummage: ${family}`;
 }
 
 /** Pure: run the enabled passive checks over an observed exchange. */
@@ -89,6 +134,7 @@ function computeFindings(o: Observed): FindingPayload[] {
     title: `Rummage: ${f.title}`,
     dedupe: dedupeKey(f, o.host),
     description: renderFinding(f),
+    reporter: familyReporter(f.checkId),
   }));
 }
 
@@ -182,7 +228,7 @@ export function init(sdk: SDK<API>): void {
       try {
         await s.findings.create({
           title: p.title,
-          reporter: "Rummage",
+          reporter: p.reporter,
           request,
           dedupeKey: p.dedupe,
           description: p.description,
