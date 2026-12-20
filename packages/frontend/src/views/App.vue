@@ -36,11 +36,21 @@ const activeIds = ref<Set<string>>(new Set());
 
 const scanning = ref(false);
 const scanResult = ref("");
+const userSecretsText = ref("");
 
 interface Stored {
   enabled?: string[];
   activeMaster?: boolean;
   activeIds?: string[];
+  userSecrets?: string[];
+}
+
+/** One secret per line, trimmed, blanks dropped. */
+function parseSecrets(): string[] {
+  return userSecretsText.value
+    .split("\n")
+    .map((s) => s.trim())
+    .filter((s) => s !== "");
 }
 
 function writeStorage(): void {
@@ -48,7 +58,13 @@ function writeStorage(): void {
     enabled: [...enabled.value],
     activeMaster: activeMaster.value,
     activeIds: [...activeIds.value],
+    userSecrets: parseSecrets(),
   } satisfies Stored);
+}
+
+function persistSecrets(): void {
+  writeStorage();
+  void sdk.backend.setUserSecrets(parseSecrets());
 }
 
 const filtered = computed(() => {
@@ -149,6 +165,9 @@ onMounted(async () => {
     stored?.activeIds ?? activeProbes.value.map((p) => p.id),
   );
   void sdk.backend.setActiveEnabled(activeMaster.value, [...activeIds.value]);
+
+  userSecretsText.value = (stored?.userSecrets ?? []).join("\n");
+  void sdk.backend.setUserSecrets(parseSecrets());
   loaded.value = true;
 });
 </script>
@@ -288,6 +307,26 @@ onMounted(async () => {
             >
           </li>
         </ul>
+      </section>
+
+      <section class="rounded border border-line-subtle p-3">
+        <div class="mb-1 font-bold">Custom weak secrets</div>
+        <p class="mb-2 text-caption text-fg-muted">
+          Target-specific signing secrets to try when cracking JWTs (one per
+          line) — e.g. the company name, environment names, or strings leaked
+          elsewhere in the engagement. Tried alongside the bundled list. No
+          false positives: a secret is only reported when it actually verifies a
+          token.
+        </p>
+        <textarea
+          v-model="userSecretsText"
+          rows="5"
+          spellcheck="false"
+          placeholder="acme-corp&#10;staging-signing-key&#10;Winter2026!"
+          class="w-full rounded border border-line-subtle bg-surface-subtle px-2 py-1 font-mono text-caption"
+          aria-label="Custom weak secrets, one per line"
+          @change="persistSecrets"
+        ></textarea>
       </section>
     </div>
   </div>

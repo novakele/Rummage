@@ -14,6 +14,7 @@ import {
   renderFinding,
   safeError,
   scan,
+  setExtraJwtSecrets,
 } from "shared";
 
 /** Cap the body we scan so a huge response can't stall the hook. */
@@ -231,6 +232,11 @@ async function scanHistory(sdk: SDK<API>): Promise<HistoryScanResult> {
   return { scanned, created };
 }
 
+/** User's custom weak-secret list (target-specific) from the config UI. */
+function setUserSecrets(_sdk: SDK<API>, secrets: string[]): void {
+  setExtraJwtSecrets(secrets);
+}
+
 function listChecks(_sdk: SDK<API>): CheckInfo[] {
   return ALL_CHECKS.map((c) => ({
     id: c.id,
@@ -264,6 +270,7 @@ export type API = DefineAPI<{
   listChecks: typeof listChecks;
   listActiveProbes: typeof listActiveProbes;
   scanHistory: typeof scanHistory;
+  setUserSecrets: typeof setUserSecrets;
 }>;
 
 export type BackendEvents = Record<string, never>;
@@ -274,6 +281,7 @@ export function init(sdk: SDK<API>): void {
   sdk.api.register("listChecks", listChecks);
   sdk.api.register("listActiveProbes", listActiveProbes);
   sdk.api.register("scanHistory", scanHistory);
+  sdk.api.register("setUserSecrets", setUserSecrets);
 
   sdk.events.onInterceptResponse(async (s, request, response) => {
     // Never scan or act on our own active probes (recursion guard).

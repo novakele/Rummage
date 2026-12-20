@@ -208,3 +208,24 @@ export const WEAK_JWT_SECRETS: readonly string[] = [
   "passphrase",
   "my_passphrase",
 ];
+
+/**
+ * User-supplied extra secrets (target-specific: company name, leaked strings).
+ * A live ESM binding so the backend can set it from the config UI without the
+ * pure check needing any state of its own. Empty until the user adds some.
+ */
+export let EXTRA_JWT_SECRETS: readonly string[] = [];
+
+/** Replace the user's extra weak-secret list (trimmed, de-duped, non-empty). */
+export function setExtraJwtSecrets(list: readonly string[]): void {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const s of list) {
+    const t = s.trim();
+    if (t !== "" && !seen.has(t)) {
+      seen.add(t);
+      out.push(t);
+    }
+  }
+  EXTRA_JWT_SECRETS = out;
+}

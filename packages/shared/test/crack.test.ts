@@ -12,6 +12,7 @@ import {
   parseJwt,
   type RawExchange,
   scan,
+  setExtraJwtSecrets,
   sha256,
   sha384,
   sha512,
@@ -153,5 +154,18 @@ describe("weak-secret check (end to end)", () => {
     const findings = run(ex({ reqHeaders: { Cookie: [`session=${token}`] } }));
     expect(findings).toHaveLength(1);
     expect(findings[0]!.secret).toBe("jwt_secret");
+  });
+
+  it("cracks with a user-supplied custom secret, then stops after it's cleared", () => {
+    const custom = "acme-corp-signing-2026";
+    const token = mint({ sub: "1" }, custom);
+    const req = ex({ reqHeaders: { Authorization: [`Bearer ${token}`] } });
+    expect(run(req)).toHaveLength(0); // not in the bundled list
+    setExtraJwtSecrets([custom, "  ", custom]); // dedupe + trim
+    const findings = run(req);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.secret).toBe(custom);
+    setExtraJwtSecrets([]); // reset so later tests are unaffected
+    expect(run(req)).toHaveLength(0);
   });
 });
