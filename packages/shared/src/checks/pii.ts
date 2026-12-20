@@ -313,12 +313,13 @@ export const piiChecks: Check[] = [
     },
   ),
 
-  // §12.131 — IBAN (country + mod-97). Checksum is strong enough to skip a keyword.
+  // §12.131 — IBAN (country + mod-97). mod-97 alone false-passes ~1% of
+  // 2-letter-prefixed IDs (SKUs/base36), so this is candidate (default-off).
   defineCheck(
     {
       id: "pii-iban",
       title: "IBAN bank account number exposed",
-      tier: "confirmed",
+      tier: "candidate",
       cwe: ["CWE-359"],
       owasp: "A02:2021 Cryptographic Failures",
     },
@@ -665,8 +666,12 @@ export const piiChecks: Check[] = [
       run: ({ o, emit }) => {
         const nameRe =
           /reset|verify|confirm|invit|activat|magic|one.?time|\botp\b|unsubscribe/i;
+        // Token-like value: ≥8 chars with both a digit and a letter — rejects
+        // benign names like `?invitation_source=newsletter`.
+        const tokenLike = (v: string): boolean =>
+          v.length >= 8 && /\d/.test(v) && /[a-zA-Z]/.test(v);
         for (const q of o.query) {
-          if (!nameRe.test(q.name) || q.value.length < 8) continue;
+          if (!nameRe.test(q.name) || !tokenLike(q.value)) continue;
           emit({
             dedupe: hashValue(q.value),
             confidence: "medium",

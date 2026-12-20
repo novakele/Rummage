@@ -400,15 +400,18 @@ export const jwtChecks: Check[] = [
       owasp: "A07:2021 Identification and Authentication Failures",
     },
     {
-      when: (o) => o.url.includes("eyJ"),
+      // Fragments (#…) are never sent to the server, so exclude them here;
+      // a fragment JWT is covered by oauth-token-in-fragment instead.
+      when: (o) => o.url.split("#")[0]!.includes("eyJ"),
       run: ({ o, emit }) => {
+        const urlNoFrag = o.url.split("#")[0]!;
         for (const j of findJwts(o)) {
-          if (j.wheres.includes("URL"))
+          if (j.wheres.includes("URL") && urlNoFrag.includes(j.token))
             emit({
               dedupe: hashValue(j.token),
               confidence: "high",
               evidence:
-                "A JWT appears in the request URL (logged, cached, leaked via Referer).",
+                "A JWT appears in the request URL query/path (logged, cached, leaked via Referer).",
             });
         }
       },

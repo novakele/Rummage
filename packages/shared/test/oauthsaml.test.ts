@@ -129,7 +129,13 @@ describe("§9 OAuth / OIDC passive checks", () => {
   });
 
   it("token/code in query vs fragment", () => {
-    expect(ids(ex(url("/cb?code=abc")))).toContain("oauth-token-in-query");
+    // `code` fires only with OAuth context (state/client_id/…), not alone.
+    expect(ids(ex(url("/cb?code=abc&state=xyz")))).toContain(
+      "oauth-token-in-query",
+    );
+    expect(ids(ex(url("/cb?code=PROMO50")))).not.toContain(
+      "oauth-token-in-query",
+    );
     expect(ids(ex(url("/cb#code=abc")))).not.toContain("oauth-token-in-query");
   });
 

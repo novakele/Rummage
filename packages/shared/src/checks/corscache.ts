@@ -18,13 +18,22 @@ const originOf = (o: Observed): string | undefined =>
 const acaoOf = (o: Observed): string | undefined =>
   o.resHeaders.get("access-control-allow-origin");
 
-/** True when ACAO echoes the request Origin verbatim (and isn't `*`/`null`). */
+/**
+ * True when ACAO echoes a CROSS-origin request Origin verbatim (and isn't
+ * `*`/`null`). Same-origin echo is a benign no-op, and a correct allowlist also
+ * echoes the matched origin, so this is only a reflection *signal*.
+ */
 function reflectsOrigin(o: Observed): boolean {
   const origin = originOf(o);
   const acao = acaoOf(o);
   if (origin === undefined || acao === undefined) return false;
   const a = acao.trim();
-  return a === origin.trim() && a !== "*" && a.toLowerCase() !== "null";
+  return (
+    a === origin.trim() &&
+    a !== "*" &&
+    a.toLowerCase() !== "null" &&
+    originHost(origin) !== o.host.toLowerCase()
+  );
 }
 
 /** Host part of an origin ("https://a.b.test:8443/x" → "a.b.test"). */
@@ -93,7 +102,8 @@ export const corsCacheChecks: Check[] = [
     {
       id: "cors-acao-reflects-origin",
       title: "CORS reflects the request Origin",
-      tier: "confirmed",
+      // Reflection ≠ proof from one request (correct allowlists echo too) → off by default.
+      tier: "candidate",
       cwe: ["CWE-346"],
       owasp: ACCESS,
     },

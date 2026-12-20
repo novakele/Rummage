@@ -215,11 +215,13 @@ export const headerChecks: Check[] = [
         if (v === undefined) return;
         const m = /max-age\s*=\s*(\d+)/i.exec(v);
         const age = m ? Number(m[1]) : 0;
-        if (age < 31536000 || !/includesubdomains/i.test(v))
+        // Only the short/zero max-age is a real weakness; a missing
+        // includeSubDomains is a common deliberate choice, not flagged here.
+        if (age < 31536000)
           emit({
             dedupe: v,
-            confidence: "medium",
-            evidence: `Weak HSTS (\`${v}\`): want max-age ≥ 31536000 and includeSubDomains.`,
+            confidence: "high",
+            evidence: `Weak HSTS (\`${v}\`): max-age is below the recommended 31536000 (1 year).`,
           });
       },
     },

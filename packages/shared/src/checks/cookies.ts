@@ -76,14 +76,15 @@ function submittedPasswords(o: Observed): string[] {
   for (const m of o.reqBody.matchAll(PW_RE)) {
     if (m[1] === undefined || m[1] === "") continue;
     const v = dec(m[1]);
-    if (v.length >= 4) out.push(v);
+    // >=8: a short value is a substring of benign cookies ("pass" in "compass").
+    if (v.length >= 8) out.push(v);
   }
   for (const q of o.query) {
     if (
       /^(?:password|passwd|passphrase|pwd|user_password|new_password)$/i.test(
         q.name,
       ) &&
-      q.value.length >= 4
+      q.value.length >= 8
     )
       out.push(q.value);
   }
@@ -193,7 +194,14 @@ export const cookiesChecks: Check[] = [
       run: ({ o, emit }) => {
         for (const c of o.setCookies) {
           const v = c.sameSite;
-          if (v !== undefined && v !== "strict" && v !== "lax" && v !== "none")
+          // "" = bare `SameSite` attribute (no value); not an invalid value.
+          if (
+            v !== undefined &&
+            v !== "" &&
+            v !== "strict" &&
+            v !== "lax" &&
+            v !== "none"
+          )
             emit({
               dedupe: c.name,
               confidence: "high",

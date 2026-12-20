@@ -679,7 +679,8 @@ export const fingerprintChecks: Check[] = [
     },
     {
       when: hasTextBody,
-      run: (a) => emitTable(vulnJsSigs, "Vulnerable library candidate", a),
+      run: (a) =>
+        emitTable(vulnJsSigs, "JS library version detected (verify CVEs)", a),
     },
   ),
   defineCheck(

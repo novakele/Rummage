@@ -201,41 +201,7 @@ describe("§24 client-side", () => {
     ).not.toContain("client-iframe-no-sandbox");
   });
 
-  it("client-mixed-content", () => {
-    expect(
-      ids(ex({ resBody: '<script src="http://cdn.insecure/x.js"></script>' })),
-    ).toContain("client-mixed-content");
-    expect(
-      ids(ex({ resBody: '<script src="https://cdn.ok/x.js"></script>' })),
-    ).not.toContain("client-mixed-content");
-    // not flagged on a plain-http page (no downgrade)
-    expect(
-      ids(
-        ex({
-          tls: false,
-          url: "http://shop.test/",
-          resBody: '<img src="http://x/a.png">',
-        }),
-      ),
-    ).not.toContain("client-mixed-content");
-  });
-
-  it("client-form-action-http", () => {
-    expect(
-      ids(
-        ex({
-          resBody: '<form action="http://old/login" method="post"></form>',
-        }),
-      ),
-    ).toContain("client-form-action-http");
-    expect(
-      ids(
-        ex({
-          resBody: '<form action="https://ok/login" method="post"></form>',
-        }),
-      ),
-    ).not.toContain("client-form-action-http");
-  });
+  // mixed-content / form-action-http moved to transportauth (transport-*).
 
   it("client-sensitive-form-get", () => {
     expect(
@@ -256,14 +222,7 @@ describe("§24 client-side", () => {
     ).not.toContain("client-sensitive-form-get");
   });
 
-  it("client-password-autocomplete", () => {
-    expect(
-      ids(ex({ resBody: '<input type="password" autocomplete="on">' })),
-    ).toContain("client-password-autocomplete");
-    expect(
-      ids(ex({ resBody: '<input type="password" autocomplete="off">' })),
-    ).not.toContain("client-password-autocomplete");
-  });
+  // password-autocomplete moved to transportauth (auth-password-autocomplete).
 
   it("client-hidden-sensitive-field", () => {
     expect(
@@ -413,6 +372,7 @@ describe("§24b modern response headers", () => {
             "Content-Type": ["text/html"],
             "Content-Security-Policy": ["default-src 'self'"],
           },
+          resBody: "<html></html>",
         }),
       ),
     ).toContain("hdr-csp-missing-form-action");
@@ -438,6 +398,7 @@ describe("§24b modern response headers", () => {
             "Content-Type": ["text/html"],
             "Content-Security-Policy": ["default-src 'self'"],
           },
+          resBody: "<html></html>",
         }),
       ),
     ).toContain("hdr-csp-missing-trusted-types");
@@ -476,29 +437,7 @@ describe("§24b modern response headers", () => {
     expect(ids(ex({}))).not.toContain("hdr-server-timing-leak");
   });
 
-  it("hdr-sensitive-cacheable", () => {
-    expect(
-      ids(
-        ex({
-          reqHeaders: { Authorization: ["Bearer x"] },
-          resHeaders: JSON_CT,
-          resBody: '{"a":1}',
-        }),
-      ),
-    ).toContain("hdr-sensitive-cacheable");
-    expect(
-      ids(
-        ex({
-          reqHeaders: { Authorization: ["Bearer x"] },
-          resHeaders: {
-            "Content-Type": ["application/json"],
-            "Cache-Control": ["no-store"],
-          },
-          resBody: '{"a":1}',
-        }),
-      ),
-    ).not.toContain("hdr-sensitive-cacheable");
-  });
+  // sensitive-cacheable moved to corscache (cache-sensitive-cacheable).
 });
 
 describe("§24b API security", () => {

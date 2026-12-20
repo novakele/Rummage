@@ -95,7 +95,7 @@ function hostOf(u: string): string {
 const hasFc = (o: Observed): boolean =>
   o.query.length > 0 || o.resHeaders.has("location") || o.url.includes("#");
 
-const TOKEN_PARAMS = ["access_token", "id_token", "token", "refresh_token"];
+const TOKEN_PARAMS = ["access_token", "id_token", "refresh_token"];
 const INTERNAL_TELL =
   /exception|traceback|stack trace|at [\w$.]+\(|null ?pointer|sqlstate|\bsql\b|\.(?:java|php|py)\b|\/var\/|\/usr\/|\/home\//i;
 
@@ -280,12 +280,18 @@ const oauthChecks: Check[] = [
       when: (o) => o.query.length > 0 || o.resHeaders.has("location"),
       run: ({ o, emit }) => {
         const q = queryParams(o);
-        const hit = [
-          "access_token",
-          "id_token",
-          "code",
-          "refresh_token",
-        ].filter((n) => fcHas(q, n));
+        const hit = ["access_token", "id_token", "refresh_token"].filter((n) =>
+          fcHas(q, n),
+        );
+        // `code` is a very common benign param (coupon/country/2FA/error codes);
+        // treat it as an OAuth leak only when real OAuth context is present.
+        const oauthCtx =
+          fcHas(q, "state") ||
+          fcHas(q, "client_id") ||
+          fcHas(q, "redirect_uri") ||
+          fcHas(q, "response_type") ||
+          fcHas(q, "scope");
+        if (fcHas(q, "code") && oauthCtx) hit.push("code");
         if (hit.length > 0)
           emit({
             dedupe: o.path,

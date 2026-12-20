@@ -441,7 +441,7 @@ export const filesDefaultsChecks: Check[] = [
       cwe: ["CWE-1188"],
     },
     (o) =>
-      /Apache2 (Ubuntu|Debian) Default Page|Welcome to nginx!|It works!|<title>IIS[^<]*<\/title>|Welcome to Windows Server|If you can see this, you have successfully installed Tomcat/i.test(
+      /Apache2 (Ubuntu|Debian) Default Page|Welcome to nginx!|<h1>\s*It works!\s*<\/h1>|<title>IIS[^<]*<\/title>|Welcome to Windows Server|If you can see this, you have successfully installed Tomcat/i.test(
         o.resBody,
       )
         ? `Default server welcome page at ${o.path}`

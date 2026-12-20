@@ -235,7 +235,8 @@ const PATTERNS: Pat[] = [
   {
     id: "secret-twilio-api-key",
     title: "Twilio API key SID exposed",
-    tier: "confirmed",
+    // SK + 32 hex also matches incidental hex blobs → off by default.
+    tier: "candidate",
     cwe: ["CWE-798"],
     owasp: A02,
     // FP risk: "SK" + 32 hex also matches some incidental hex blobs → medium.

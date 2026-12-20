@@ -56,8 +56,9 @@ const INTERNAL_HOST_RE =
   /\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:internal|intranet|localdomain|corp|lan|svc|cluster\.local)\b/i;
 
 /** Absolute filesystem path (unix or windows). */
+// `home`/`app` omitted: they collide with common SPA route prefixes (/app/…, /home/…).
 const FS_PATH_RE =
-  /(?:\/(?:var|etc|home|usr|opt|srv|root|tmp|www|app)\/[\w./-]{2,})|(?:[A-Za-z]:\\(?:inetpub|windows|users|xampp|wwwroot|program files|laragon)[\w\\ .-]*)/i;
+  /(?:\/(?:var|etc|usr|opt|srv|root|tmp|www)\/[\w./-]{2,})|(?:[A-Za-z]:\\(?:inetpub|windows|users|xampp|wwwroot|program files|laragon)[\w\\ .-]*)/i;
 
 /** Crypt-style password hashes only — bare hex is skipped (ETag FP, per §13 note). */
 const HASH_RE =
@@ -318,7 +319,10 @@ export const infodiscChecks: Check[] = [
         o.resBody !== "" &&
         (o.isHtml || o.mime === "text/plain" || o.mime === ""),
       run: ({ o, emit }) => {
+        // Anchor the open tag near the body start: a served source file BEGINS with
+        // it; a page merely *displaying* code has it buried after <html>…<pre>.
         if (
+          /^\uFEFF?\s*<\?php\b/i.test(o.resBody) &&
           /<\?php\b[\s\S]{0,300}?(?:\$_(?:GET|POST|REQUEST|SERVER|SESSION|COOKIE)\b|mysqli?_\w+\s*\(|require(?:_once)?\s*[\s(]|include(?:_once)?\s*[\s(]|echo\s|function\s+\w+\s*\()/i.test(
             o.resBody,
           )
@@ -329,6 +333,7 @@ export const infodiscChecks: Check[] = [
             evidence: "Raw PHP source returned instead of executed.",
           });
         else if (
+          /^\uFEFF?\s*<%/.test(o.resBody) &&
           /<%@\s*page\b|<%[\s\S]{0,160}?(?:out\.print|request\.getParameter|System\.)/i.test(
             o.resBody,
           )
@@ -458,7 +463,7 @@ export const infodiscChecks: Check[] = [
       title: "EXIF/geo in served image",
       tier: "info",
       cwe: ["CWE-200"],
-      owasp: "A02:2021 Cryptographic Failures",
+      owasp: "A01:2021 Broken Access Control",
     },
     {
       // NOTE: binary EXIF cannot be parsed offline without byte access; this only
@@ -515,8 +520,10 @@ export const infodiscChecks: Check[] = [
     {
       run: ({ o, emit }) => {
         const inUrl =
-          /[?&]wsdl\b/i.test(o.url) ||
-          o.query.some((q) => /^wsdl$/i.test(q.name));
+          (/[?&]wsdl\b/i.test(o.url) ||
+            o.query.some((q) => /^wsdl$/i.test(q.name))) &&
+          o.status >= 200 &&
+          o.status < 300;
         const inBody =
           hasTextBody(o) &&
           /<wsdl:definitions\b|xmlns:wsdl=|schemas\.xmlsoap\.org\/wsdl\//i.test(

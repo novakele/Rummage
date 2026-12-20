@@ -43,9 +43,17 @@ Feedback loops. "What else could we add (in scope)?" Follow Caido store rules. S
       opt-in Active section with master toggle (default off), per-probe toggles, safety banner;
       all persisted to sdk.storage and pushed to the backend. (Wordlist editor / "Scan history now"
       still TODO.)
-- [ ] P6 Adversarial agent passes (missing / edge / FP / improvements) + fix loop
-- [ ] P7 VM/docker validation on dva-docker (real services, regression)
-- [ ] P8 README + GIFs per category (reuse caido-pictures)
+- [x] P6 Adversarial agent passes — 3 reviewers (headers/cookies/client; jwt/secrets/pii; disclosure/
+      injection/proto). Verdict: redaction clean, crypto + checksum validators correct; issues were
+      FP-tiering. Applied: deleted 4 confirmed-tier dupes (client-mixed-content, client-form-action-http,
+      client-password-autocomplete, hdr-sensitive-cacheable → kept the precise transport/corscache ones);
+      fixed a redaction bug (client-html-comment-secret echoed an AWS key ID); gated OAuth `code` on
+      OAuth context; cross-origin guard on CORS reflection (retier→candidate); ~15 more FP narrowings
+      (hsts-weak, pass/sid param names, IBAN/Twilio→candidate, SSTI/deser/nosql error regexes anchored,
+      source-code anchored to body start, open-redirect external-only, reflected-header auto-header skip,
+      EOL letter-suffix). 284 checks, 362 tests green. Product-decision notes deferred to P9.
+- [ ] P7 VM/docker validation on dva-docker (real services, regression) — also validates active send-path
+- [~] P8 README — capabilities-forward text DONE; GIFs/pictures per category pending P7 (need live plugin)
 - [ ] P9 "What else could we add" doc for user review
 
 ## Decisions made autonomously (user can override)

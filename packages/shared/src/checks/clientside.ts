@@ -10,11 +10,10 @@
  * Pure code: string/RegExp only — no network, no DOM, no Node globals.
  */
 import { defineCheck } from "../define";
-import { hashValue, isLikelySessionCookie } from "../helpers";
+import { hashValue } from "../helpers";
 import type { Check, Observed } from "../types";
 
 const A01 = "A01:2021 Broken Access Control";
-const A02 = "A02:2021 Cryptographic Failures";
 const A03 = "A03:2021 Injection";
 const A04 = "A04:2021 Insecure Design";
 const A05 = "A05:2021 Security Misconfiguration";
@@ -393,52 +392,8 @@ export const clientsideChecks: Check[] = [
       },
     },
   ),
-  defineCheck(
-    {
-      id: "client-mixed-content",
-      title: "Mixed content",
-      tier: "confirmed",
-      cwe: ["CWE-319"],
-      owasp: A02,
-    },
-    {
-      when: (o) => o.tls && htmlBody(o),
-      run: ({ o, emit }) => {
-        const m = /(?:src|href)\s*=\s*["']?(http:\/\/[^"'\s>]+)/i.exec(
-          o.resBody,
-        );
-        if (m !== null)
-          emit({
-            dedupe: "mixed",
-            confidence: "high",
-            evidence: `HTTPS page references an \`http://\` subresource (\`${urlHost(m[1] ?? "") ?? m[1]}\`).`,
-          });
-      },
-    },
-  ),
-  defineCheck(
-    {
-      id: "client-form-action-http",
-      title: "Form posts to http://",
-      tier: "confirmed",
-      cwe: ["CWE-319"],
-      owasp: A02,
-    },
-    {
-      when: (o) => o.tls && htmlBody(o),
-      run: ({ o, emit }) => {
-        eachTag(o.resBody, "form", (tag) => {
-          const action = attr(tag, "action");
-          if (action !== undefined && /^http:\/\//i.test(action))
-            emit({
-              dedupe: "form-http",
-              confidence: "high",
-              evidence: `\`<form action="${urlHost(action) ?? action}">\` submits over cleartext http.`,
-            });
-        });
-      },
-    },
-  ),
+  // NOTE: mixed-content and form-action-http are covered by transport-mixed-content
+  // and transport-form-action-http (§5, tag-list-gated, more precise) — not duplicated here.
   defineCheck(
     {
       id: "client-sensitive-form-get",
@@ -463,32 +418,7 @@ export const clientsideChecks: Check[] = [
       },
     },
   ),
-  defineCheck(
-    {
-      id: "client-password-autocomplete",
-      title: "Password field autocomplete on",
-      tier: "info",
-      cwe: ["CWE-522"],
-      owasp: A07,
-    },
-    {
-      when: htmlBody,
-      run: ({ o, emit }) => {
-        eachTag(o.resBody, "input", (tag) => {
-          if (
-            /type\s*=\s*["']?password/i.test(tag) &&
-            /\bautocomplete\s*=\s*["']?on\b/i.test(tag)
-          )
-            emit({
-              dedupe: "pw-autocomplete",
-              confidence: "low",
-              // NOTE: #68 — browsers largely ignore this; info only.
-              evidence: 'Password input with `autocomplete="on"`.',
-            });
-        });
-      },
-    },
-  ),
+  // NOTE: password autocomplete is covered by auth-password-autocomplete (§6) — not duplicated here.
   defineCheck(
     {
       id: "client-hidden-sensitive-field",
@@ -543,8 +473,9 @@ export const clientsideChecks: Check[] = [
             emit({
               dedupe: hashValue(inner),
               confidence: "low",
-              // Keyword only — never echo the comment body (may be the secret).
-              evidence: `HTML comment mentions a credential keyword (\`${(hit[0] ?? "").toLowerCase()}\`).`,
+              // Never echo the match — the AKIA arm would leak an AWS key ID.
+              evidence:
+                "HTML comment contains a credential keyword or key pattern.",
             });
             break;
           }
@@ -710,6 +641,7 @@ export const clientsideChecks: Check[] = [
       owasp: A05,
     },
     {
+      when: htmlBody,
       run: ({ o, emit }) => {
         const csp = o.resHeaders.get("content-security-policy");
         // form-action does NOT fall back to default-src, so this is a real gap.
@@ -732,6 +664,7 @@ export const clientsideChecks: Check[] = [
       owasp: A05,
     },
     {
+      when: htmlBody,
       run: ({ o, emit }) => {
         const csp = o.resHeaders.get("content-security-policy");
         if (csp !== undefined && !/require-trusted-types-for/i.test(csp))
@@ -779,10 +712,7 @@ export const clientsideChecks: Check[] = [
     {
       run: ({ o, emit }) => {
         const v = o.resHeaders.get("server-timing");
-        if (
-          v !== undefined &&
-          /\b(db|sql|cache|backend|render|app|redis|mongo)\b/i.test(v)
-        )
+        if (v !== undefined && /\b(db|sql|backend|redis|mongo)\b/i.test(v))
           emit({
             dedupe: "server-timing",
             confidence: "low",
@@ -792,32 +722,8 @@ export const clientsideChecks: Check[] = [
       },
     },
   ),
-  defineCheck(
-    {
-      id: "hdr-sensitive-cacheable",
-      title: "Sensitive/authenticated response cacheable",
-      tier: "candidate",
-      cwe: ["CWE-525"],
-      owasp: A04,
-    },
-    {
-      when: (o) => (o.isHtml || o.isJson) && o.resBody !== "",
-      run: ({ o, emit }) => {
-        const authed =
-          o.reqHeaders.has("authorization") ||
-          o.setCookies.some((c) => isLikelySessionCookie(c.name));
-        if (!authed) return;
-        const cc = o.resHeaders.get("cache-control");
-        if (cc === undefined || (!/no-store/i.test(cc) && !/private/i.test(cc)))
-          emit({
-            dedupe: "cacheable",
-            confidence: "low",
-            evidence:
-              "Authenticated response lacks `Cache-Control: no-store`/`private` — may be cached by shared caches.",
-          });
-      },
-    },
-  ),
+  // NOTE: authenticated-response-cacheable is covered by cache-sensitive-cacheable
+  // (§4, keyed on the request's credentials) — not duplicated here.
 
   // ==================== §24b API security (OWASP API) ======================
   defineCheck(
@@ -1032,7 +938,8 @@ export const clientsideChecks: Check[] = [
     {
       id: "api-wp-user-enum",
       title: "WordPress REST user enumeration",
-      tier: "candidate",
+      // Specific path + `"slug":` in the body IS the dump — deterministic.
+      tier: "confirmed",
       cwe: ["CWE-200"],
       owasp: A01,
     },

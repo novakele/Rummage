@@ -52,7 +52,6 @@ const DANGEROUS_METHODS = new Set([
   "TRACE",
   "TRACK",
   "CONNECT",
-  "PATCH",
   "PROPFIND",
   "PROPPATCH",
   "MKCOL",
@@ -308,6 +307,8 @@ export const methodsSerialChecks: Check[] = [
         for (const h of ["x-forwarded-host", "x-host"]) {
           const v = o.reqHeaders.get(h);
           if (v === undefined || v === "") continue;
+          // A proxy may legitimately set XFH to the real host → benign echo.
+          if (v.toLowerCase() === o.host.toLowerCase()) continue;
           if (loc.includes(v) || o.resBody.includes(v))
             emit({
               dedupe: `${h}:${hashValue(v)}`,

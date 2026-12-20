@@ -13,8 +13,9 @@ import type { Check, Observed } from "../types";
 const html = (o: Observed): boolean => o.isHtml && o.resBody !== "";
 
 /** Password-ish request parameter names. */
+// `pass` omitted: too often benign (`?pass=true`, boarding-pass id, pass/fail filter).
 const PW_NAMES =
-  /^(?:password|passwd|pwd|pass|passwort|mot_de_passe|user_password|current_password|new_password|j_password)$/i;
+  /^(?:password|passwd|pwd|passwort|mot_de_passe|user_password|current_password|new_password|j_password)$/i;
 
 /** First password-ish query parameter name with a non-empty value, if any. */
 function pwQueryName(o: Observed): string | undefined {

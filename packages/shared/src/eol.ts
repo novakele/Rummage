@@ -42,7 +42,15 @@ function pickCycle(cycles: EolCycle[], version?: string): EolCycle | undefined {
   }
   let best: EolCycle | undefined;
   for (const c of cycles) {
-    if (version === c.cycle || version.startsWith(`${c.cycle}.`)) {
+    // Match "1.1.1", "1.1.1.x" and letter-suffixed releases like OpenSSL "1.1.1w".
+    const rest =
+      version.startsWith(c.cycle) === true
+        ? version.slice(c.cycle.length)
+        : undefined;
+    if (
+      version === c.cycle ||
+      (rest !== undefined && (rest.startsWith(".") || /^[a-z]/.test(rest)))
+    ) {
       if (best === undefined || c.cycle.length > best.cycle.length) best = c;
     }
   }

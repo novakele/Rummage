@@ -166,16 +166,16 @@ const DEBUG_NAMES = new Set([
   "beta",
   "staging",
 ]);
+// `state`/`session` omitted: they almost always carry benign opaque base64
+// (OAuth state, SPA router state, CSRF tokens).
 const DESER_NAMES = new Set([
   "data",
-  "state",
   "object",
   "payload",
   "input",
   "ser",
   "blob",
   "obj",
-  "session",
   "viewstate",
 ]);
 const MASSASSIGN_RE =
@@ -255,8 +255,24 @@ export const injectionChecks: Check[] = [
       when: hasInput,
       run: ({ o, emit }) => {
         const params = paramsOf(o);
+        // Auto-generated headers carry numbers/epochs/ids that substring-match
+        // numeric params (e.g. ?id=1234 in Content-Length) — skip them.
+        const SKIP = new Set([
+          "set-cookie",
+          "content-type",
+          "content-length",
+          "date",
+          "age",
+          "expires",
+          "last-modified",
+          "etag",
+          "content-range",
+          "x-request-id",
+          "x-trace-id",
+          "cf-ray",
+        ]);
         for (const [name, value] of o.resHeaders.entries()) {
-          if (name === "set-cookie" || name === "content-type") continue;
+          if (SKIP.has(name)) continue;
           for (const p of params) {
             if (p.value.length >= REFLECT_MIN && value.includes(p.value)) {
               // NOTE: adapters usually strip raw CR/LF, so this flags the
@@ -288,11 +304,20 @@ export const injectionChecks: Check[] = [
         if (loc === undefined || loc === "") return;
         for (const p of paramsOf(o)) {
           if (p.value.length < 4) continue;
-          if (urlish(p.value) && loc.includes(p.value))
+          // Only an EXTERNAL / protocol-relative target is an open redirect;
+          // a same-host redirect (e.g. ?next=/dashboard) is normal.
+          const external = p.value.startsWith("//")
+            ? true
+            : /^https?:\/\//i.test(p.value) &&
+              !p.value
+                .replace(/^https?:\/\//i, "")
+                .toLowerCase()
+                .startsWith(o.host.toLowerCase());
+          if (external && loc.includes(p.value))
             emit({
               dedupe: refHash(p.name, o),
               confidence: "medium",
-              evidence: `Parameter \`${p.name}\` (URL value) reflected into the \`Location\` header of a ${o.status} redirect.`,
+              evidence: `Parameter \`${p.name}\` (external URL) reflected into the \`Location\` header of a ${o.status} redirect.`,
             });
         }
       },
@@ -326,7 +351,7 @@ export const injectionChecks: Check[] = [
       id: "inject-input-transformation",
       title: "Input arithmetic evaluated in response (SSTI/eval tell)",
       tier: "candidate",
-      cwe: ["CWE-20"],
+      cwe: ["CWE-1336"],
       owasp: "A03:2021 Injection",
     },
     {
@@ -339,13 +364,13 @@ export const injectionChecks: Check[] = [
           const b = Number(m[2]);
           if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
           const product = String(a * b);
-          // Fire only if the PRODUCT is present and the literal expression is
-          // not — i.e. the template engine actually evaluated it.
-          if (
-            a * b > 1 &&
-            o.resBody.includes(product) &&
-            !o.resBody.includes(m[0])
-          )
+          // Fire only if the PRODUCT is present (on a digit boundary, so it isn't
+          // a substring of a larger number — a price/date/count) and the literal
+          // expression is not — i.e. the template engine actually evaluated it.
+          const hasProduct = new RegExp(`(^|[^0-9])${product}([^0-9]|$)`).test(
+            o.resBody,
+          );
+          if (a * b > 1 && hasProduct && !o.resBody.includes(m[0]))
             emit({
               dedupe: refHash(p.name, o),
               confidence: "medium",
@@ -372,7 +397,7 @@ export const injectionChecks: Check[] = [
       cwe: ["CWE-943"],
       owasp: "A03:2021 Injection",
     },
-    /MongoError|MongoServerError|BSONError|E11000 duplicate key|CastError|\$where|MongoParseError/,
+    /MongoError|MongoServerError|BSONError|E11000 duplicate key|CastError|MongoParseError/,
     "A NoSQL driver error string (MongoDB) appears in the response body.",
     "candidate",
   ),
@@ -424,7 +449,7 @@ export const injectionChecks: Check[] = [
       cwe: ["CWE-1336"],
       owasp: "A03:2021 Injection",
     },
-    /jinja2\.exceptions|TemplateSyntaxError|freemarker\.core|Twig_Error|org\.apache\.velocity|TemplateNotFound|smarty|FreeMarker template error|Liquid::SyntaxError/i,
+    /jinja2\.exceptions|TemplateSyntaxError|freemarker\.core|Twig_Error|org\.apache\.velocity|TemplateNotFound|Smarty_Compiler|SmartyCompilerException|FreeMarker template error|Liquid::SyntaxError/i,
     "A template-engine error string appears in the response body (SSTI surface).",
   ),
   errSig(
@@ -434,7 +459,7 @@ export const injectionChecks: Check[] = [
       cwe: ["CWE-502"],
       owasp: "A08:2021 Software and Data Integrity Failures",
     },
-    /java\.io\.(?:InvalidClassException|StreamCorruptedException|OptionalDataException)|ObjectInputStream|unserialize\(\)|_pickle\.|pickle\.loads|cPickle|__reduce__|unexpected end of serialized data/i,
+    /java\.io\.(?:InvalidClassException|StreamCorruptedException|OptionalDataException)|invalid stream header|unserialize\(\): Error at offset|unexpected end of serialized data/i,
     "A deserialization error string (Java/PHP/Python) appears in the response body.",
   ),
 

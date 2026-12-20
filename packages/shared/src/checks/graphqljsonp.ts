@@ -133,7 +133,9 @@ export const graphqlJsonpChecks: Check[] = [
     {
       when: (o) => hasTextBody(o) && /"errors"\s*:\s*\[/.test(o.resBody),
       run: ({ o, emit }) => {
-        if (/\bDid you mean\b/i.test(o.resBody))
+        // Canonical GraphQL form: "Did you mean" alone is a generic spellcheck
+        // phrase used by many search/validation APIs with an errors[] envelope.
+        if (/Cannot query field[\s\S]{0,120}Did you mean/i.test(o.resBody))
           emit({
             dedupe: "host",
             confidence: "high",
