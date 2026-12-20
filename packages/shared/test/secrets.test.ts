@@ -32,8 +32,8 @@ const jwt = `eyJ${x(20)}.eyJ${x(20)}.${"y".repeat(20)}`;
 const positives: Array<{ id: string; raw: RawExchange; leak: string }> = [
   {
     id: "secret-aws-access-key-id",
-    raw: ex({ resBody: `{"k":"AKIAIOSFODNN7EXAMPLE"}` }),
-    leak: "AKIAIOSFODNN7EXAMPLE",
+    raw: ex({ resBody: `{"k":"AKIAQ7R4TZ9FJ2M3N6PL"}` }),
+    leak: "AKIAQ7R4TZ9FJ2M3N6PL",
   },
   {
     id: "secret-google-api-key",
@@ -267,6 +267,12 @@ describe("secrets checks — negatives", () => {
     expect(ids(benign)).toEqual([]);
   });
 
+  it("the documented AWS example access key is allowlisted", () => {
+    expect(
+      ids(ex({ resBody: `{"k":"AKIAIOSFODNN7EXAMPLE"}` })),
+    ).not.toContain("secret-aws-access-key-id");
+  });
+
   const placeholders = ex({
     resBody: `{"api_key":"YOUR_API_KEY_HERE","password":"changeme","token":"xxxxxxxxxxxx"}`,
   });
@@ -299,10 +305,10 @@ describe("secrets checks — redaction", () => {
 
   it("shows a fixed provider prefix, not the key", () => {
     const f = scan(
-      observe(ex({ resBody: `{"k":"AKIAIOSFODNN7EXAMPLE"}` })),
+      observe(ex({ resBody: `{"k":"AKIAQ7R4TZ9FJ2M3N6PL"}` })),
       secretsChecks,
     )[0]!;
     expect(f.evidence).toContain("AKIA…");
-    expect(f.evidence).not.toContain("AKIAIOSFODNN7EXAMPLE");
+    expect(f.evidence).not.toContain("AKIAQ7R4TZ9FJ2M3N6PL");
   });
 });

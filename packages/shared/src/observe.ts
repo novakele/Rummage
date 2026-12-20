@@ -20,17 +20,23 @@ function safeDecode(s: string): string {
 function splitUrl(url: string): { path: string; query: QueryParam[] } {
   let rest = url;
   const scheme = rest.indexOf("://");
-  if (scheme !== -1) {
-    const afterHost = rest.slice(scheme + 3);
-    const slash = afterHost.indexOf("/");
-    rest = slash === -1 ? "/" : afterHost.slice(slash);
-  }
+  if (scheme !== -1) rest = afterAuthority(rest.slice(scheme + 3));
+  // Protocol-relative URL (//host/path): strip the authority too, else the
+  // host leaks into `path`.
+  else if (rest.startsWith("//")) rest = afterAuthority(rest.slice(2));
   const hash = rest.indexOf("#");
   if (hash !== -1) rest = rest.slice(0, hash);
   const q = rest.indexOf("?");
-  const path = q === -1 ? rest : rest.slice(0, q);
+  let path = q === -1 ? rest : rest.slice(0, q);
+  if (path === "") path = "/"; // e.g. "https://host?a=1" — authority then query
   const query = q === -1 ? [] : parseQuery(rest.slice(q + 1));
   return { path, query };
+}
+
+/** Everything from the first `/`, `?` or `#` after the authority (else "/"). */
+function afterAuthority(afterHost: string): string {
+  const m = /[/?#]/.exec(afterHost);
+  return m ? afterHost.slice(m.index) : "/";
 }
 
 function parseQuery(qs: string): QueryParam[] {

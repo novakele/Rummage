@@ -106,6 +106,12 @@ describe("tech-eol-component (§16/187)", () => {
       ids(ex({ resHeaders: { "X-Powered-By": ["PHP/8.2.12"] } })),
     ).not.toContain("tech-eol-component");
   });
+  it("does not flag .NET FW from the X-AspNet-Version CLR build", () => {
+    // 4.0.30319 is the CLR build for all of .NET FW 4.x — can't imply EOL.
+    expect(
+      ids(ex({ resHeaders: { "X-AspNet-Version": ["4.0.30319"] } })),
+    ).not.toContain("tech-eol-component");
+  });
 });
 
 describe("tech-waf-cdn-fingerprint (§16/188)", () => {

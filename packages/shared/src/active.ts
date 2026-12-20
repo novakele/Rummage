@@ -167,7 +167,9 @@ function injectEach(
 /** Host component of a Location redirect value (handles //host and scheme://host). */
 function redirectHost(loc: string): string {
   const m = /^\s*(?:https?:)?\/\/\\?\/?([^/\\?#]+)/i.exec(loc);
-  return m ? m[1]!.replace(/^[^@]*@/, "").toLowerCase() : "";
+  // Strip userinfo to the LAST '@' — the URL authority host is after it, so
+  // `user@pass@real` resolves to `real` (matches how a browser redirects).
+  return m ? m[1]!.replace(/^.*@/, "").toLowerCase() : "";
 }
 const is3xx = (s: number): boolean => s >= 300 && s < 400;
 /** Test a (possibly /g) data regex without carrying lastIndex between calls. */
@@ -309,16 +311,26 @@ export const ACTIVE_PROBES: readonly ActiveProbe[] = [
     owasp: "A03:2021 Injection",
     intrusive: true,
     applies: (o) => idempotent(o) && o.query.length > 0 && o.status < 500,
+    // Only tag-breakout payloads (contain both `<` and `>`): a correctly-
+    // escaping app that echoes a param into body TEXT reflects quote/attr-only
+    // payloads verbatim too, so those can't confirm XSS without context.
     attempts: (o) =>
       injectEach(
         o,
-        XSS_PAYLOADS.map((p) => p.replace(/__RMG__/g, XSS_MARKER)),
+        XSS_PAYLOADS.filter((p) => p.includes("<") && p.includes(">")).map(
+          (p) => p.replace(/__RMG__/g, XSS_MARKER),
+        ),
       ),
     judge: (probe, original, att) => {
       if (att?.marker === undefined || !probe.isHtml) return undefined;
+      // Belt-and-suspenders: the reflected payload must be an actual tag.
+      if (!(att.marker.includes("<") && att.marker.includes(">")))
+        return undefined;
       // The exact payload must come back UNENCODED, and not already be present.
       if (!probe.resBody.includes(att.marker)) return undefined;
       if (original.resBody.includes(att.marker)) return undefined;
+      // shortcut: doesn't detect reflection landing inside a raw-text element
+      // (<textarea>/<title>/comment), where a tag is inert — lower-prob FP left.
       return {
         confidence: "high",
         evidence: `Payload reflected unencoded in the HTML response via \`${att.param}\` — reflected XSS.`,

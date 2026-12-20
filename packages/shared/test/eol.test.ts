@@ -53,6 +53,17 @@ describe("lookupEol", () => {
   });
 });
 
+describe("normalizeProduct hardening", () => {
+  it("prototype keys don't crash and yield no EOL", () => {
+    expect(enrichEol("__proto__", "1.0")).toBeUndefined();
+    expect(enrichEol("constructor", "1.0")).toBeUndefined();
+  });
+  it("X-AspNet-Version CLR build drives no EOL verdict", () => {
+    // 4.0.30319 is the CLR build shared by all .NET FW 4.0–4.8.1 (supported).
+    expect(enrichEol("ASP.NET (CLR)", "4.0.30319")).toBeUndefined();
+  });
+});
+
 describe("enrichEol text", () => {
   it("leads with End-of-life for a dead version and names the latest", () => {
     const s = enrichEol("jQuery", "1.12.4", NOW)!;

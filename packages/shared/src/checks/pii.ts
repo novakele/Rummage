@@ -176,7 +176,9 @@ function cardBrand(d: string): string | undefined {
   return undefined;
 }
 
-const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+// Bounded quantifiers (RFC max local-part 64, domain 255, TLD) so a long
+// alnum run with no '@' can't backtrack O(n²) and hang the scan on big bodies.
+const EMAIL_RE = /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,24}/g;
 
 // ---------------------------------------------------------------------------
 // Checks
@@ -248,7 +250,9 @@ export const piiChecks: Check[] = [
     {
       when: hasContent,
       run: ({ o, emit }) => {
-        const re = /%B(\d{12,19})\^[^?%;]*\^[^?%;]*\?|;(\d{12,19})=\d{8,}\?/g;
+        // Exclude the '^' field separator from the name/data classes so a long
+        // '^' run can't backtrack O(n²) across the two [^?%;]* groups.
+        const re = /%B(\d{12,19})\^[^?%;^]*\^[^?%;^]*\?|;(\d{12,19})=\d{8,}\?/g;
         for (const m of text(o).matchAll(re)) {
           const pan = m[1] ?? m[2] ?? "";
           if (!luhn(pan)) continue;

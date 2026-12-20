@@ -96,6 +96,7 @@ function patCheck(p: Pat): Check {
         for (const loc of locations(o, { headers, query })) {
           for (const m of loc.text.matchAll(p.re)) {
             const value = m[sg] ?? m[0];
+            if (EXAMPLE_SECRETS.has(value)) continue; // documented placeholders
             if (p.gate && !p.gate(value)) continue;
             const field =
               p.fieldGroup !== undefined ? m[p.fieldGroup] : undefined;
@@ -119,6 +120,14 @@ const A02 = "A02:2021 Cryptographic Failures";
 const A05 = "A05:2021 Security Misconfiguration";
 const A07 = "A07:2021 Identification and Authentication Failures";
 const A09 = "A09:2021 Security Logging and Monitoring Failures";
+
+/** Documented placeholder values every scanner allowlists (AWS docs' sample
+ * keys). Exact-match only — real keys are random and won't collide. */
+const EXAMPLE_SECRETS = new Set<string>([
+  "AKIAIOSFODNN7EXAMPLE",
+  "ASIAIOSFODNN7EXAMPLE",
+  "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+]);
 
 const PATTERNS: Pat[] = [
   // --- §11 row 117: cloud provider keys (C / CWE-798 / A02) ---

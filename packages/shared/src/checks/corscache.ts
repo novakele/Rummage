@@ -179,12 +179,21 @@ export const corsCacheChecks: Check[] = [
         )
           return;
         const acaoLower = (acaoOf(o) ?? "").trim().toLowerCase();
-        if (reflectsOrigin(o) || acaoLower === "null")
+        if (acaoLower === "null")
           emit({
-            dedupe: "cred",
+            dedupe: "cred-null",
             confidence: "high",
             evidence:
-              "`Access-Control-Allow-Credentials: true` with a reflected/`null` origin — any site can read authenticated responses.",
+              "`Access-Control-Allow-Credentials: true` with `Access-Control-Allow-Origin: null` — a `null` origin (sandboxed iframe, `data:`/`file:` document) can read authenticated responses.",
+          });
+        else if (reflectsOrigin(o))
+          // A correct per-origin allowlist ALSO echoes the Origin, so one
+          // request can't distinguish it from reflect-any → medium, not high.
+          emit({
+            dedupe: "cred-reflect",
+            confidence: "medium",
+            evidence:
+              "`Access-Control-Allow-Credentials: true` while echoing the request `Origin`. If the server doesn't strictly allow-list origins, any site can read authenticated responses — but a correct allowlist echoes too, so confirm with the active CORS probe (a rogue Origin being reflected).",
           });
       },
     },

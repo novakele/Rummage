@@ -296,7 +296,9 @@ export const transportAuthChecks: Check[] = [
     {
       run: ({ o, emit }) => {
         // scheme://user:pass@host — colon + '@' inside the authority (before any path).
-        if (/:\/\/[^/?#@\s]*:[^/?#@\s]*@/.test(o.url))
+        // First class excludes ':' so a long ':' run can't make the two classes
+        // backtrack O(n²) against each other when there's no '@'.
+        if (/:\/\/[^/?#@\s:]*:[^/?#@\s]*@/.test(o.url))
           emit({
             dedupe: "userinfo",
             confidence: "high",

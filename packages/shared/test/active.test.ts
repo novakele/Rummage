@@ -189,6 +189,12 @@ describe("active-xss-reflected (intrusive)", () => {
     expect(atts[0]!.mutation.rawQuery).toContain("q=");
     expect(atts[0]!.marker).toBeDefined();
   });
+  it("only sends tag-breakout payloads (quote/attr-only can't confirm)", () => {
+    // A correctly-escaping app echoes attr-only payloads into TEXT verbatim;
+    // confirming on those is a false positive, so they aren't sent.
+    for (const a of p.attempts!(orig))
+      expect(a.marker!.includes("<") && a.marker!.includes(">")).toBe(true);
+  });
   it("confirms only when the exact payload is reflected unencoded in HTML", () => {
     const att = p.attempts!(orig)[0]!;
     const hit = observe(ex({ url: "https://shop.test/s?q=hi", ...htmlRes(`x ${att.marker} y`) }));
@@ -240,10 +246,10 @@ describe("active-ssti (intrusive)", () => {
   const p = probe("active-ssti");
   const orig = observe(ex({ url: "https://shop.test/t?name=x", resBody: "hi x" }));
   it("confirms when the expression evaluated (result present, raw payload absent)", () => {
-    const att = p.attempts!(orig).find((a) => a.marker === "{{7*7}}")!;
-    expect(att.expect).toBe("49");
-    expect(p.judge(observe(ex({ resBody: "hi 49" })), orig, att)?.confidence).toBe("high");
+    const att = p.attempts!(orig).find((a) => a.marker === "{{1337*1337}}")!;
+    expect(att.expect).toBe("1787569");
+    expect(p.judge(observe(ex({ resBody: "hi 1787569" })), orig, att)?.confidence).toBe("high");
     // Reflected-but-unrendered payload → not SSTI.
-    expect(p.judge(observe(ex({ resBody: "hi {{7*7}}" })), orig, att)).toBeUndefined();
+    expect(p.judge(observe(ex({ resBody: "hi {{1337*1337}}" })), orig, att)).toBeUndefined();
   });
 });

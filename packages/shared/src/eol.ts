@@ -19,8 +19,12 @@ export interface EolInfo {
 /** Map a fingerprint product label to an EOL_DATA key, or "" if we have none. */
 export function normalizeProduct(product: string): string {
   const p = product.toLowerCase().trim();
-  // Exact dataset key.
-  if (p in EOL_DATA) return p;
+  // X-AspNet-Version is the CLR build (4.0.30319 spans all of .NET FW 4.0–4.8.1),
+  // so it can't pin a product version — never derive EOL from it. Still detected.
+  if (p === "asp.net (clr)") return "";
+  // Exact dataset key. Object.hasOwn (not `in`) so "__proto__"/"constructor"
+  // can't resolve to a prototype member and crash pickCycle.
+  if (Object.hasOwn(EOL_DATA, p)) return p;
   // Aliases → canonical key. Modern "angular" (2+) is deliberately NOT angularjs.
   if (p === "angular.js" || p === "angularjs") return "angularjs";
   if (p === "apache httpd" || p === "httpd" || p.startsWith("apache http"))

@@ -57,11 +57,15 @@ export function base64urlEncode(bytes: readonly number[]): string {
 
 /** Decode a Base64 or Base64URL string to bytes; `undefined` if not base64. */
 export function base64urlDecode(input: string): number[] | undefined {
-  const s = input
+  const cleaned = input
     .replace(/-/g, "+")
     .replace(/_/g, "/")
-    .replace(/\s+/g, "")
-    .replace(/=+$/g, "");
+    .replace(/\s+/g, "");
+  // Trim trailing '=' padding by index — a regex (/=+$/) backtracks O(n²) on a
+  // long run of '=' not at end-of-string (a hostile JWT segment), hanging the scan.
+  let end = cleaned.length;
+  while (end > 0 && cleaned.charCodeAt(end - 1) === 0x3d) end -= 1;
+  const s = cleaned.slice(0, end);
   if (s === "" || /[^A-Za-z0-9+/]/.test(s)) return undefined;
   const STD =
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";

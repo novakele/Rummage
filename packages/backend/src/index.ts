@@ -12,6 +12,7 @@ import {
   memoryContext,
   observe,
   type Observed,
+  type ProbeAttempt,
   type RawExchange,
   renderFinding,
   safeError,
@@ -84,7 +85,7 @@ function toRaw(request: ReqLike, response: ResLike): RawExchange {
     port: request.getPort(),
     tls: request.getTls(),
     reqHeaders: request.getHeaders(),
-    reqBody: request.getBody()?.toText() ?? "",
+    reqBody: (request.getBody()?.toText() ?? "").slice(0, BODY_SCAN_LIMIT),
     status: response.getCode(),
     resHeaders: response.getHeaders(),
     resBody: (response.getBody()?.toText() ?? "").slice(0, BODY_SCAN_LIMIT),
@@ -361,18 +362,30 @@ export function init(sdk: SDK<API>): void {
 
     let sends = 0;
     for (const probe of ACTIVE_PROBES) {
-      if (!activeProbes.has(probe.id) || !probe.applies(o)) continue;
+      if (!activeProbes.has(probe.id)) continue;
       // Intrusive (payload) probes need the separate consent toggle.
       if (probe.intrusive === true && !payloadConsent) continue;
       const key = `${probe.id}:${o.host}:${o.path}`;
       if (probed.has(key) || probed.size >= PROBE_CAP) continue;
+      // applies()/attempts()/build() can throw on hostile input; sandbox them
+      // so one bad probe skips itself instead of aborting the whole active
+      // loop (engine scan() sandboxes passive checks, this loop must too).
+      let attempts: ProbeAttempt[];
+      try {
+        if (!probe.applies(o)) continue;
+        attempts =
+          probe.attempts !== undefined
+            ? probe.attempts(o)
+            : probe.build !== undefined
+              ? [{ mutation: probe.build(o) }]
+              : [];
+      } catch (err) {
+        s.console.log(
+          `Rummage: active probe ${probe.id} setup (${safeError(err)})`,
+        );
+        continue;
+      }
       probed.add(key); // mark before sending so we never double-probe
-      const attempts =
-        probe.attempts !== undefined
-          ? probe.attempts(o)
-          : probe.build !== undefined
-            ? [{ mutation: probe.build(o) }]
-            : [];
       for (const attempt of attempts) {
         if (sends >= SENDS_PER_EXCHANGE) break;
         try {

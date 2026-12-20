@@ -105,7 +105,9 @@ export const TRAVERSAL_PAYLOADS: readonly string[] = [
 export const TRAVERSAL_SIGNATURES: readonly RegExp[] = [
   /root:[^:\n]*:0:0:/, // /etc/passwd root entry
   /daemon:[^:\n]*:1:1:/, // /etc/passwd daemon entry (secondary confirmation)
-  /\[(?:fonts|extensions|mci extensions|files)\]/i, // win.ini sections
+  // NB: a bare `[fonts]`/`[extensions]`/`[files]` section was dropped — those
+  // headings appear on benign INI/config/docs pages (false positives). The two
+  // specific win.ini/boot.ini lines below stay.
   /for 16-bit app support/i, // win.ini header comment
   /\[boot loader\]/i, // boot.ini
 ] as const;
@@ -236,13 +238,14 @@ export const SQL_ERROR_SIGNATURES: readonly RegExp[] = [
  * does NOT, so reflected-but-unrendered input is not mistaken for a hit.
  */
 export const SSTI_PROBES: ReadonlyArray<{ payload: string; expect: string }> = [
-  { payload: "{{7*7}}", expect: "49" }, // Jinja2, Twig, Nunjucks
-  { payload: "${7*7}", expect: "49" }, // FreeMarker, JSP EL, Groovy
-  { payload: "#{7*7}", expect: "49" }, // Thymeleaf, Ruby
-  { payload: "${{7*7}}", expect: "49" }, // generic polyglot double-brace
-  { payload: "*{7*7}", expect: "49" }, // Thymeleaf selection expr
-  { payload: "<%= 7*7 %>", expect: "49" }, // ERB, EJS
-  { payload: "@(7*7)", expect: "49" }, // Razor
-  { payload: "{{7*'7'}}", expect: "7777777" }, // Jinja2 (Twig gives 49) — unique marker
-  { payload: "{{1337*1337}}", expect: "1787569" }, // very-low-FP arithmetic marker
+  // High-entropy product markers (1787569 / 7777777) instead of "49": a 2-digit
+  // result occurs all over real pages and false-confirms SSTI on a coincidence.
+  { payload: "{{1337*1337}}", expect: "1787569" }, // Jinja2/Twig/Nunjucks (+ double-brace)
+  { payload: "${1337*1337}", expect: "1787569" }, // FreeMarker, JSP EL, Groovy
+  { payload: "#{1337*1337}", expect: "1787569" }, // Thymeleaf, Ruby
+  { payload: "${{1337*1337}}", expect: "1787569" }, // generic polyglot double-brace
+  { payload: "*{1337*1337}", expect: "1787569" }, // Thymeleaf selection expr
+  { payload: "<%= 1337*1337 %>", expect: "1787569" }, // ERB, EJS
+  { payload: "@(1337*1337)", expect: "1787569" }, // Razor
+  { payload: "{{7*'7'}}", expect: "7777777" }, // Jinja2 string-multiply discriminator
 ] as const;

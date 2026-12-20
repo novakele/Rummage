@@ -52,8 +52,10 @@ const STACK_SIGNS: Array<{ lang: string; re: RegExp }> = [
 ];
 
 /** Internal (non-public) hostname suffixes. */
+// Bounded label count/length (DNS labels ≤63, ≤10 of them) so a long dotted
+// string with no valid suffix can't backtrack O(n²) against the final group.
 const INTERNAL_HOST_RE =
-  /\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:internal|intranet|localdomain|corp|lan|svc|cluster\.local)\b/i;
+  /\b(?:[a-z0-9-]{1,63}\.){1,10}(?:internal|intranet|localdomain|corp|lan|svc|cluster\.local)\b/i;
 
 /** Absolute filesystem path (unix or windows). */
 // `home`/`app` omitted: they collide with common SPA route prefixes (/app/…, /home/…).
