@@ -52,7 +52,16 @@ Feedback loops. "What else could we add (in scope)?" Follow Caido store rules. S
       (hsts-weak, pass/sid param names, IBAN/Twilio→candidate, SSTI/deser/nosql error regexes anchored,
       source-code anchored to body start, open-redirect external-only, reflected-header auto-header skip,
       EOL letter-suffix). 284 checks, 362 tests green. Product-decision notes deferred to P9.
-- [ ] P7 VM/docker validation on dva-docker (real services, regression) — also validates active send-path
+- [x] P7 VM validation on dva-docker (real services). TWO rigs (scripts/vm-*.mjs):
+      (1) engine-over-real-traffic: ran observe+scan over live responses from 12 DVA endpoints
+          (DVWA, Mutillidae, WebGoat, VAmPI, DVGA, SimpleSAMLphp) — 0 exceptions, 33 checks fired,
+          confirmed tier stayed quiet (near-zero-FP bar confirmed).
+      (2) full Caido e2e: installed the built plugin_package.zip into headless caido-cli
+          (--allow-guests), enabled backend+frontend, proxied DVA traffic → 10 NATIVE findings via
+          sdk.findings.create (reporter "Rummage"), dedupe verified (10 findings / 6 titles / 6 reqs),
+          default-on tier exactly as expected. Validates the whole backend adapter + findings API.
+      REMAINING: active send-path (sdk.requests.send) — needs the UI Active toggle (frontend→backend
+      RPC, not plain GraphQL); validate by hand in the Caido UI. The pure probe logic has 15 unit tests.
 - [~] P8 README — capabilities-forward text DONE; GIFs/pictures per category pending P7 (need live plugin)
 - [ ] P9 "What else could we add" doc for user review
 
