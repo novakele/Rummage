@@ -1,24 +1,55 @@
 /**
- * OPT-IN active probes. Pure trigger/build/judge logic; the backend does the
- * actual sending (and scope + dedupe + recursion guards). Everything here is
- * DEFAULT-OFF, idempotent, header-only, and restricted to GET/HEAD so a probe
- * can never change server state or replay a mutating body. A probe turns a
- * passive *candidate* into a confirmation with ONE extra request.
+ * OPT-IN active probes. Pure applies/build/judge logic; the backend does the
+ * actual sending (and scope + dedupe + recursion guards).
  *
- * Probes point only at a non-routable canary origin (`*.invalid`) so nothing
- * can ever be exfiltrated. See ACTIVE_CHECKS.md for the full catalog/roadmap.
+ * Two tiers:
+ *  - SAFE (default when the Active master is on): idempotent, header-only,
+ *    GET/HEAD — can never change server state. These point reflection/trust
+ *    tests at a non-routable canary origin (`*.invalid`) so nothing leaks.
+ *  - INTRUSIVE (`intrusive: true`, gated behind a SEPARATE payload-consent
+ *    toggle, default-off): send attack-shaped payloads (XSS/traversal/redirect/
+ *    SQLi/SSTI) into parameters to CONFIRM a vuln. Still GET-based, scope-gated,
+ *    deduped and bounded, but this is real exploit traffic — opt-in only.
+ *
+ * See ACTIVE_CHECKS.md for the catalog.
  */
 import { parseJwt } from "./crack";
 import { base64urlEncode, utf8Bytes } from "./crypto/bytes";
-import type { Confidence, Observed } from "./types";
+import {
+  OPEN_REDIRECT_PAYLOADS,
+  REDIRECT_PARAM_NAMES,
+  SQL_ERROR_SIGNATURES,
+  SQLI_PAYLOADS,
+  SSTI_PROBES,
+  TRAVERSAL_PAYLOADS,
+  TRAVERSAL_SIGNATURES,
+  XSS_PAYLOADS,
+} from "./data/payloads";
+import type { Confidence, Observed, QueryParam } from "./types";
 
 /** A non-routable origin we use to prove arbitrary-origin trust. */
 export const PROBE_ORIGIN = "https://rummage-probe.invalid";
+/** Canary host for open-redirect confirmation (never resolves). */
+export const OOB_HOST = "rummage-oob.invalid";
 
-/** Header-only, idempotent mutation the backend applies to a cloned GET/HEAD. */
+/** Mutation the backend applies to a clone of the original request. */
 export interface ProbeMutation {
+  method?: string;
+  path?: string;
+  /** A fully-built raw query string set verbatim (payload probes own encoding). */
+  rawQuery?: string;
   setHeaders?: [string, string][];
   removeHeaders?: string[];
+}
+
+/** One send to try. `marker` is the exact injected string (for reflection). */
+export interface ProbeAttempt {
+  mutation: ProbeMutation;
+  marker?: string;
+  /** For evaluation probes (SSTI): the string that proves the payload ran. */
+  expect?: string;
+  /** Which parameter we injected into, for the evidence line. */
+  param?: string;
 }
 
 export interface ActiveResult {
@@ -32,12 +63,20 @@ export interface ActiveProbe {
   title: string;
   cwe: string[];
   owasp?: string;
-  /** True if this exchange is worth one confirming probe. Cheap + conservative. */
+  /** Payload-tier probe: sends attack traffic, needs the consent toggle. */
+  intrusive?: boolean;
+  /** True if this exchange is worth probing. Cheap + conservative. */
   applies: (o: Observed) => boolean;
-  /** The (pure) header mutation to apply to a clone of the original request. */
-  build: (o: Observed) => ProbeMutation;
-  /** Verdict from the probe's response (and the original, for comparison). */
-  judge: (probe: Observed, original: Observed) => ActiveResult | undefined;
+  /** Single header/idempotent mutation (safe probes). */
+  build?: (o: Observed) => ProbeMutation;
+  /** Multiple sends to try (payload probes); the backend caps how many. */
+  attempts?: (o: Observed) => ProbeAttempt[];
+  /** Verdict from the probe's response (and the original + attempt context). */
+  judge: (
+    probe: Observed,
+    original: Observed,
+    attempt?: ProbeAttempt,
+  ) => ActiveResult | undefined;
 }
 
 const idempotent = (o: Observed): boolean =>
@@ -73,6 +112,74 @@ export function tamperJwtSig(token: string): string {
   const last = sig[sig.length - 1]!;
   const repl = last === "A" ? "B" : "A";
   return `${parts[0]!}.${parts[1]!}.${sig.slice(0, -1)}${repl}`;
+}
+
+// ---- Payload (intrusive) probe helpers ------------------------------------
+const PAYLOAD_PARAM_CAP = 8;
+const PAYLOAD_ATTEMPT_CAP = 24;
+const XSS_MARKER = "rmg9z1q";
+
+/** Minimal query-value encoding: keep attack chars literal, only fix the
+ *  characters that would break the value out of its param (`&`, `#`, space,
+ *  `+`). `%` is left alone so pre-encoded payloads (`%2f`, `%252f`) survive. */
+function qEnc(v: string): string {
+  return v
+    .replace(/&/g, "%26")
+    .replace(/#/g, "%23")
+    .replace(/ /g, "%20")
+    .replace(/\+/g, "%2B");
+}
+
+/** Rebuild the query string with `target` set to `payload` (verbatim), the rest
+ *  normally encoded. */
+function rawQueryWith(o: Observed, target: string, payload: string): string {
+  return o.query
+    .map((q) =>
+      q.name === target
+        ? `${encodeURIComponent(q.name)}=${qEnc(payload)}`
+        : `${encodeURIComponent(q.name)}=${encodeURIComponent(q.value)}`,
+    )
+    .join("&");
+}
+
+/** One GET attempt per (matching param × payload), capped. */
+function injectEach(
+  o: Observed,
+  payloads: readonly string[],
+  paramOk: (q: QueryParam) => boolean = () => true,
+): ProbeAttempt[] {
+  const out: ProbeAttempt[] = [];
+  const params = o.query.filter(paramOk).slice(0, PAYLOAD_PARAM_CAP);
+  for (const p of params)
+    for (const payload of payloads) {
+      if (out.length >= PAYLOAD_ATTEMPT_CAP) return out;
+      out.push({
+        mutation: { method: "GET", rawQuery: rawQueryWith(o, p.name, payload) },
+        marker: payload,
+        param: p.name,
+      });
+    }
+  return out;
+}
+
+/** Host component of a Location redirect value (handles //host and scheme://host). */
+function redirectHost(loc: string): string {
+  const m = /^\s*(?:https?:)?\/\/\\?\/?([^/\\?#]+)/i.exec(loc);
+  return m ? m[1]!.replace(/^[^@]*@/, "").toLowerCase() : "";
+}
+const is3xx = (s: number): boolean => s >= 300 && s < 400;
+/** Test a (possibly /g) data regex without carrying lastIndex between calls. */
+function reTest(re: RegExp, s: string): boolean {
+  re.lastIndex = 0;
+  return re.test(s);
+}
+/** A param worth trying for open-redirect: known name, or a URL/path-ish value. */
+function redirectish(q: QueryParam): boolean {
+  return (
+    REDIRECT_PARAM_NAMES.includes(q.name.toLowerCase()) ||
+    /^https?:\/\//i.test(q.value) ||
+    q.value.startsWith("/")
+  );
 }
 
 export const ACTIVE_PROBES: readonly ActiveProbe[] = [
@@ -187,9 +294,141 @@ export const ACTIVE_PROBES: readonly ActiveProbe[] = [
       };
     },
   },
+
+  // ===================================================================
+  // INTRUSIVE payload probes — send attack-shaped values into params to
+  // CONFIRM a vuln. Gated behind the payload-consent toggle (default off).
+  // GET-based, scope-gated, deduped and bounded by the backend.
+  // ===================================================================
+  {
+    id: "active-xss-reflected",
+    title: "Reflected XSS (confirmed)",
+    cwe: ["CWE-79"],
+    owasp: "A03:2021 Injection",
+    intrusive: true,
+    applies: (o) => idempotent(o) && o.query.length > 0 && o.status < 500,
+    attempts: (o) =>
+      injectEach(
+        o,
+        XSS_PAYLOADS.map((p) => p.replace(/__RMG__/g, XSS_MARKER)),
+      ),
+    judge: (probe, original, att) => {
+      if (att?.marker === undefined || !probe.isHtml) return undefined;
+      // The exact payload must come back UNENCODED, and not already be present.
+      if (!probe.resBody.includes(att.marker)) return undefined;
+      if (original.resBody.includes(att.marker)) return undefined;
+      return {
+        confidence: "high",
+        evidence: `Payload reflected unencoded in the HTML response via \`${att.param}\` — reflected XSS.`,
+      };
+    },
+  },
+  {
+    id: "active-path-traversal",
+    title: "Path traversal / LFI (confirmed)",
+    cwe: ["CWE-22"],
+    owasp: "A01:2021 Broken Access Control",
+    intrusive: true,
+    applies: (o) => idempotent(o) && o.query.length > 0,
+    attempts: (o) => injectEach(o, TRAVERSAL_PAYLOADS),
+    judge: (probe, original, att) => {
+      const hit = TRAVERSAL_SIGNATURES.some(
+        (re) => reTest(re, probe.resBody) && !reTest(re, original.resBody),
+      );
+      if (!hit) return undefined;
+      return {
+        confidence: "high",
+        evidence: `A system-file signature appeared after injecting a traversal payload into \`${att?.param}\` — path traversal / local file inclusion.`,
+      };
+    },
+  },
+  {
+    id: "active-open-redirect",
+    title: "Open redirect (confirmed)",
+    cwe: ["CWE-601"],
+    owasp: "A01:2021 Broken Access Control",
+    intrusive: true,
+    applies: (o) => idempotent(o) && o.query.some(redirectish),
+    attempts: (o) =>
+      injectEach(
+        o,
+        OPEN_REDIRECT_PAYLOADS.map((p) => p.replace(/__OOB__/g, OOB_HOST)),
+        redirectish,
+      ),
+    judge: (probe, _original, att) => {
+      if (!is3xx(probe.status)) return undefined;
+      const loc = probe.resHeaders.get("location");
+      if (loc === undefined || redirectHost(loc) !== OOB_HOST) return undefined;
+      return {
+        confidence: "high",
+        evidence: `Redirect \`Location\` pointed to an attacker-controlled host after injecting \`${att?.param}\` — open redirect.`,
+      };
+    },
+  },
+  {
+    id: "active-sqli-error",
+    title: "SQL injection — error-based (confirmed)",
+    cwe: ["CWE-89"],
+    owasp: "A03:2021 Injection",
+    intrusive: true,
+    applies: (o) => idempotent(o) && o.query.length > 0,
+    attempts: (o) => injectEach(o, SQLI_PAYLOADS),
+    judge: (probe, original, att) => {
+      const hit = SQL_ERROR_SIGNATURES.some(
+        (re) => reTest(re, probe.resBody) && !reTest(re, original.resBody),
+      );
+      if (!hit) return undefined;
+      return {
+        confidence: "high",
+        evidence: `A database error surfaced after injecting \`${att?.param}\` — error-based SQL injection.`,
+      };
+    },
+  },
+  {
+    id: "active-ssti",
+    title: "Server-side template injection (confirmed)",
+    cwe: ["CWE-1336"],
+    owasp: "A03:2021 Injection",
+    intrusive: true,
+    applies: (o) => idempotent(o) && o.query.length > 0,
+    attempts: (o) => {
+      const out: ProbeAttempt[] = [];
+      const params = o.query.slice(0, PAYLOAD_PARAM_CAP);
+      for (const p of params)
+        for (const s of SSTI_PROBES) {
+          if (out.length >= PAYLOAD_ATTEMPT_CAP) return out;
+          out.push({
+            mutation: {
+              method: "GET",
+              rawQuery: rawQueryWith(o, p.name, s.payload),
+            },
+            marker: s.payload,
+            expect: s.expect,
+            param: p.name,
+          });
+        }
+      return out;
+    },
+    judge: (probe, original, att) => {
+      if (att?.expect === undefined || att.marker === undefined)
+        return undefined;
+      // Evaluated result present, the raw expression NOT reflected, and the
+      // result wasn't already on the page → the template engine ran it.
+      if (!probe.resBody.includes(att.expect)) return undefined;
+      if (probe.resBody.includes(att.marker)) return undefined;
+      if (original.resBody.includes(att.expect)) return undefined;
+      return {
+        confidence: "high",
+        evidence: `Template expression evaluated (\`${att.marker}\`→\`${att.expect}\`) in \`${att.param}\` — server-side template injection.`,
+      };
+    },
+  },
 ];
 
-/** Probes enabled by default once the master Active toggle is on: all of them
- *  (the set is already the safe, idempotent, header-only subset). */
+/** Safe probes enabled by default once the Active master is on. */
 export const defaultActiveEnabled = (): Set<string> =>
   new Set(ACTIVE_PROBES.map((p) => p.id));
+
+/** Just the intrusive (payload) probe ids — gated behind payload consent. */
+export const intrusiveProbeIds = (): Set<string> =>
+  new Set(ACTIVE_PROBES.filter((p) => p.intrusive === true).map((p) => p.id));

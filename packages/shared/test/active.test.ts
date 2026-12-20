@@ -61,7 +61,7 @@ describe("active-cors-arbitrary-origin", () => {
     ).toBe(false);
   });
   it("build sets the canary Origin", () => {
-    expect(p.build(original).setHeaders).toEqual([["Origin", PROBE_ORIGIN]]);
+    expect(p.build!(original).setHeaders).toEqual([["Origin", PROBE_ORIGIN]]);
   });
   it("confirms when the probe reflects the canary origin + credentials", () => {
     const probed = observe(
@@ -99,7 +99,7 @@ describe("active-missing-authorization", () => {
     expect(p.applies(original)).toBe(true);
   });
   it("removes auth + cookie", () => {
-    expect(p.build(original).removeHeaders).toEqual([
+    expect(p.build!(original).removeHeaders).toEqual([
       "authorization",
       "cookie",
     ]);
@@ -126,7 +126,7 @@ describe("active-jwt-sig-not-validated", () => {
     expect(p.applies(original)).toBe(true);
   });
   it("tampered token keeps the header/payload", () => {
-    const h = p.build(original).setHeaders![0]![1];
+    const h = p.build!(original).setHeaders![0]![1];
     expect(h.startsWith("Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.")).toBe(
       true,
     );
@@ -153,7 +153,7 @@ describe("active-jwt-alg-none", () => {
     expect(p.applies(original)).toBe(true);
   });
   it("rewrites to an unsigned alg:none token (empty sig, same claims)", () => {
-    const h = p.build(original).setHeaders![0]![1];
+    const h = p.build!(original).setHeaders![0]![1];
     // {"alg":"none","typ":"JWT"} header, original payload, empty signature.
     expect(h).toBe("Bearer eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiIxIn0.");
   });
@@ -164,5 +164,86 @@ describe("active-jwt-alg-none", () => {
   });
   it("is silent when the unsigned token is rejected", () => {
     expect(p.judge(observe(ex({ status: 401 })), original)).toBeUndefined();
+  });
+});
+
+// --- Intrusive payload probes ---------------------------------------------
+const htmlRes = (body: string): Partial<RawExchange> => ({
+  resHeaders: { "Content-Type": ["text/html"] },
+  resBody: body,
+});
+
+describe("active-xss-reflected (intrusive)", () => {
+  const p = probe("active-xss-reflected");
+  const orig = observe(ex({ url: "https://shop.test/s?q=hi", ...htmlRes("no marker here") }));
+
+  it("is marked intrusive and applies to a GET with query params", () => {
+    expect(p.intrusive).toBe(true);
+    expect(p.applies(orig)).toBe(true);
+    expect(p.applies(observe(ex({ url: "https://shop.test/s" })))).toBe(false);
+  });
+  it("builds GET attempts that inject the marker into a param", () => {
+    const atts = p.attempts!(orig);
+    expect(atts.length).toBeGreaterThan(0);
+    expect(atts[0]!.mutation.method).toBe("GET");
+    expect(atts[0]!.mutation.rawQuery).toContain("q=");
+    expect(atts[0]!.marker).toBeDefined();
+  });
+  it("confirms only when the exact payload is reflected unencoded in HTML", () => {
+    const att = p.attempts!(orig)[0]!;
+    const hit = observe(ex({ url: "https://shop.test/s?q=hi", ...htmlRes(`x ${att.marker} y`) }));
+    expect(p.judge(hit, orig, att)?.confidence).toBe("high");
+    // Encoded/absent reflection → no finding.
+    const miss = observe(ex({ url: "https://shop.test/s?q=hi", ...htmlRes("x &lt;svg&gt; y") }));
+    expect(p.judge(miss, orig, att)).toBeUndefined();
+  });
+});
+
+describe("active-path-traversal (intrusive)", () => {
+  const p = probe("active-path-traversal");
+  const orig = observe(ex({ url: "https://shop.test/d?file=a.txt", resBody: "normal" }));
+  it("confirms on an /etc/passwd signature that wasn't already present", () => {
+    const att = p.attempts!(orig)[0]!;
+    const hit = observe(ex({ url: "https://shop.test/d?file=a.txt", resBody: "root:x:0:0:root:/root:/bin/bash" }));
+    expect(p.judge(hit, orig, att)?.confidence).toBe("high");
+    expect(p.judge(observe(ex({ resBody: "normal" })), orig, att)).toBeUndefined();
+  });
+});
+
+describe("active-open-redirect (intrusive)", () => {
+  const p = probe("active-open-redirect");
+  const orig = observe(ex({ url: "https://shop.test/go?next=/home" }));
+  it("applies when a redirect-ish param is present", () => {
+    expect(p.applies(orig)).toBe(true);
+  });
+  it("confirms when Location points at the canary host", () => {
+    const att = p.attempts!(orig)[0]!;
+    const hit = observe(ex({ status: 302, resHeaders: { Location: ["https://rummage-oob.invalid/"] } }));
+    expect(p.judge(hit, orig, att)?.confidence).toBe("high");
+    const miss = observe(ex({ status: 302, resHeaders: { Location: ["https://shop.test/home"] } }));
+    expect(p.judge(miss, orig, att)).toBeUndefined();
+  });
+});
+
+describe("active-sqli-error (intrusive)", () => {
+  const p = probe("active-sqli-error");
+  const orig = observe(ex({ url: "https://shop.test/i?id=1", resBody: "ok" }));
+  it("confirms on a DB error that wasn't in the original", () => {
+    const att = p.attempts!(orig)[0]!;
+    const hit = observe(ex({ resBody: "You have an error in your SQL syntax; check the manual" }));
+    expect(p.judge(hit, orig, att)?.confidence).toBe("high");
+    expect(p.judge(observe(ex({ resBody: "ok" })), orig, att)).toBeUndefined();
+  });
+});
+
+describe("active-ssti (intrusive)", () => {
+  const p = probe("active-ssti");
+  const orig = observe(ex({ url: "https://shop.test/t?name=x", resBody: "hi x" }));
+  it("confirms when the expression evaluated (result present, raw payload absent)", () => {
+    const att = p.attempts!(orig).find((a) => a.marker === "{{7*7}}")!;
+    expect(att.expect).toBe("49");
+    expect(p.judge(observe(ex({ resBody: "hi 49" })), orig, att)?.confidence).toBe("high");
+    // Reflected-but-unrendered payload → not SSTI.
+    expect(p.judge(observe(ex({ resBody: "hi {{7*7}}" })), orig, att)).toBeUndefined();
   });
 });

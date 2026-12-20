@@ -33,6 +33,14 @@ const loaded = ref(false);
 const activeProbes = ref<ActiveProbeInfo[]>([]);
 const activeMaster = ref(false);
 const activeIds = ref<Set<string>>(new Set());
+const payloadConsent = ref(false);
+
+const safeProbes = computed(() =>
+  activeProbes.value.filter((p) => !p.intrusive),
+);
+const intrusiveProbes = computed(() =>
+  activeProbes.value.filter((p) => p.intrusive),
+);
 
 const scanning = ref(false);
 const scanResult = ref("");
@@ -42,6 +50,7 @@ interface Stored {
   enabled?: string[];
   activeMaster?: boolean;
   activeIds?: string[];
+  payloadConsent?: boolean;
   userSecrets?: string[];
 }
 
@@ -58,6 +67,7 @@ function writeStorage(): void {
     enabled: [...enabled.value],
     activeMaster: activeMaster.value,
     activeIds: [...activeIds.value],
+    payloadConsent: payloadConsent.value,
     userSecrets: parseSecrets(),
   } satisfies Stored);
 }
@@ -91,7 +101,16 @@ function persist(): void {
 
 function persistActive(): void {
   writeStorage();
-  void sdk.backend.setActiveEnabled(activeMaster.value, [...activeIds.value]);
+  void sdk.backend.setActiveEnabled(
+    activeMaster.value,
+    [...activeIds.value],
+    payloadConsent.value,
+  );
+}
+
+function setPayloadConsent(on: boolean): void {
+  payloadConsent.value = on;
+  persistActive();
 }
 
 function toggleActive(id: string): void {
@@ -161,10 +180,15 @@ onMounted(async () => {
 
   activeProbes.value = await sdk.backend.listActiveProbes();
   activeMaster.value = stored?.activeMaster ?? false;
+  payloadConsent.value = stored?.payloadConsent ?? false;
   activeIds.value = new Set(
     stored?.activeIds ?? activeProbes.value.map((p) => p.id),
   );
-  void sdk.backend.setActiveEnabled(activeMaster.value, [...activeIds.value]);
+  void sdk.backend.setActiveEnabled(
+    activeMaster.value,
+    [...activeIds.value],
+    payloadConsent.value,
+  );
 
   userSecretsText.value = (stored?.userSecrets ?? []).join("\n");
   void sdk.backend.setUserSecrets(parseSecrets());
@@ -274,17 +298,18 @@ onMounted(async () => {
           >
         </div>
         <p class="mb-2 text-caption text-fg-danger">
-          ⚠ When on, Rummage SENDS requests (idempotent GET/HEAD only,
-          header-only, in-scope targets only) to confirm candidates. Leave off
-          for a purely passive, sends-nothing scan. Only use on targets you are
-          authorized to test.
+          ⚠ When on, Rummage SENDS requests (idempotent GET/HEAD, header-only,
+          in-scope targets only) to confirm candidates, and fetches
+          <code>/favicon.ico</code> once per host to fingerprint the tech stack.
+          Leave off for a purely passive, sends-nothing scan. Only use on
+          targets you are authorized to test.
         </p>
         <ul
           class="flex flex-col gap-1"
           :class="activeMaster ? '' : 'opacity-50'"
         >
           <li
-            v-for="p in activeProbes"
+            v-for="p in safeProbes"
             :key="p.id"
             class="flex items-center gap-2 rounded border border-line-subtle bg-surface-subtle px-2 py-1"
           >
@@ -307,6 +332,57 @@ onMounted(async () => {
             >
           </li>
         </ul>
+
+        <!-- Intrusive payload tier — separate consent, default OFF. -->
+        <div
+          class="mt-4 rounded border border-fg-danger/40 bg-fg-danger/5 p-2"
+          :class="activeMaster ? '' : 'opacity-50'"
+        >
+          <div class="mb-1 flex items-center gap-2">
+            <input
+              id="payload-consent"
+              type="checkbox"
+              :disabled="!activeMaster"
+              :checked="payloadConsent"
+              @change="setPayloadConsent(!payloadConsent)"
+            />
+            <label for="payload-consent" class="cursor-pointer font-bold">
+              Payload probes — send exploit attempts
+            </label>
+          </div>
+          <p class="mb-2 text-caption text-fg-danger">
+            ⚠⚠ These inject real attack payloads (XSS, path traversal, open
+            redirect, SQLi, SSTI) into request parameters to CONFIRM a vuln.
+            This is intrusive, exploit-style traffic — only enable against
+            systems you own or are explicitly authorized to attack. Bounded,
+            scope-gated and deduped, but still live payloads.
+          </p>
+          <ul class="flex flex-col gap-1">
+            <li
+              v-for="p in intrusiveProbes"
+              :key="p.id"
+              class="flex items-center gap-2 rounded border border-line-subtle bg-surface-subtle px-2 py-1"
+            >
+              <input
+                :id="`act-${p.id}`"
+                type="checkbox"
+                :disabled="!activeMaster || !payloadConsent"
+                :checked="activeIds.has(p.id)"
+                @change="toggleActive(p.id)"
+              />
+              <label :for="`act-${p.id}`" class="flex-1 cursor-pointer">
+                <span class="text-fg-default">{{ p.title }}</span>
+                <span class="ml-2 text-caption text-fg-subtle">{{ p.id }}</span>
+              </label>
+              <span
+                v-for="w in p.cwe"
+                :key="w"
+                class="rounded bg-surface-selected px-1 text-caption text-fg-muted"
+                >{{ w }}</span
+              >
+            </li>
+          </ul>
+        </div>
       </section>
 
       <section class="rounded border border-line-subtle p-3">

@@ -7,6 +7,8 @@ import {
   dedupeKey,
   defaultActiveEnabled,
   defaultEnabled,
+  faviconHash,
+  lookupFavicon,
   memoryContext,
   observe,
   type Observed,
@@ -37,11 +39,18 @@ const history = memoryContext();
 /** Active probes: master switch OFF by default — Rummage sends NOTHING until the
  *  user opts in. When on, only the enabled probe ids run. */
 let activeMaster = false;
+/** Separate consent for INTRUSIVE payload probes (XSS/SQLi/traversal/...). Off
+ *  by default even when the Active master is on — these send attack traffic. */
+let payloadConsent = false;
 let activeProbes: Set<string> = defaultActiveEnabled();
 /** Endpoints already probed this session (probeId:host:path), so each is hit once. */
 const probed = new Set<string>();
+/** Hosts whose favicon we've already fingerprinted this session. */
+const faviconProbed = new Set<string>();
 const PROBE_MARKER = "x-rummage-probe";
 const PROBE_CAP = 10000;
+/** Max probe requests sent per observed exchange (bounds payload fan-out). */
+const SENDS_PER_EXCHANGE = 60;
 
 interface ReqLike {
   getHost(): string;
@@ -163,9 +172,11 @@ function setActiveEnabled(
   _sdk: SDK<API>,
   master: boolean,
   ids: string[],
+  payload: boolean,
 ): void {
   activeMaster = master;
   activeProbes = new Set(ids);
+  payloadConsent = payload;
 }
 
 /** Create native findings for one observed exchange (passive; sends nothing). */
@@ -190,6 +201,43 @@ async function createPassive(
     }
   }
   return created;
+}
+
+/** Fetch /favicon.ico once per host and fingerprint the tech from its hash. */
+async function faviconFingerprint(
+  s: SDK<API>,
+  request: Parameters<typeof s.findings.create>[0]["request"],
+  o: Observed,
+): Promise<void> {
+  if (faviconProbed.has(o.host) || faviconProbed.size >= PROBE_CAP) return;
+  faviconProbed.add(o.host);
+  try {
+    const spec = request.toSpec();
+    spec.setHeader("X-Rummage-Probe", "1");
+    spec.setMethod("GET");
+    spec.setPath("/favicon.ico");
+    spec.setQuery("");
+    if (!s.requests.inScope(spec)) return;
+    const res = await s.requests.send(spec);
+    const code = res.response.getCode();
+    if (code < 200 || code >= 300) return;
+    const body = res.response.getBody();
+    if (body === undefined) return;
+    const bytes = Array.from(body.toRaw());
+    if (bytes.length === 0) return;
+    const hash = faviconHash(bytes);
+    const product = lookupFavicon(hash);
+    if (product === undefined) return;
+    await s.findings.create({
+      title: `Rummage (active): Technology identified by favicon — ${product}`,
+      reporter: "Rummage (active)",
+      request,
+      dedupeKey: `favicon:${o.host}`,
+      description: `The site's \`/favicon.ico\` hashes to \`${hash}\` (Shodan mmh3 favicon hash), which identifies **${product}**.\n\n**CWE:** CWE-200\n**OWASP:** A05:2021 Security Misconfiguration\n\n_Confirmed by an opt-in active probe: one extra, scope-checked request._`,
+    });
+  } catch (err) {
+    s.console.log(`Rummage: favicon probe error (${safeError(err)})`);
+  }
 }
 
 /** Summary of a history rescan, returned to the config UI. */
@@ -253,6 +301,8 @@ export interface ActiveProbeInfo {
   title: string;
   cwe: string[];
   owasp: string;
+  /** Payload-tier probe: shown under the separate consent section in the UI. */
+  intrusive: boolean;
 }
 
 function listActiveProbes(_sdk: SDK<API>): ActiveProbeInfo[] {
@@ -261,6 +311,7 @@ function listActiveProbes(_sdk: SDK<API>): ActiveProbeInfo[] {
     title: p.title,
     cwe: p.cwe,
     owasp: p.owasp ?? "",
+    intrusive: p.intrusive === true,
   }));
 }
 
@@ -300,34 +351,53 @@ export function init(sdk: SDK<API>): void {
     // --- Passive: read-only, sends nothing.
     await createPassive(s, o, request);
 
-    // --- Active: OPT-IN only. Idempotent, header-only, scope-checked probes.
+    // --- Active: OPT-IN only. Scope-checked, deduped, bounded.
     if (!activeMaster) return;
+    await faviconFingerprint(s, request, o);
+
+    let sends = 0;
     for (const probe of ACTIVE_PROBES) {
       if (!activeProbes.has(probe.id) || !probe.applies(o)) continue;
+      // Intrusive (payload) probes need the separate consent toggle.
+      if (probe.intrusive === true && !payloadConsent) continue;
       const key = `${probe.id}:${o.host}:${o.path}`;
       if (probed.has(key) || probed.size >= PROBE_CAP) continue;
       probed.add(key); // mark before sending so we never double-probe
-      try {
-        const spec = request.toSpec();
-        spec.setHeader("X-Rummage-Probe", "1");
-        const mut = probe.build(o);
-        for (const [n, v] of mut.setHeaders ?? []) spec.setHeader(n, v);
-        for (const n of mut.removeHeaders ?? []) spec.removeHeader(n);
-        // Hard gate: never send to a target outside the active Caido scope.
-        if (!s.requests.inScope(spec)) continue;
-        const res = await s.requests.send(spec);
-        const probeObs = observe(toRaw(res.request, res.response));
-        const verdict = probe.judge(probeObs, o);
-        if (verdict === undefined) continue;
-        await s.findings.create({
-          title: `Rummage (active): ${probe.title}`,
-          reporter: "Rummage (active)",
-          request,
-          dedupeKey: key,
-          description: renderActive(probe, verdict),
-        });
-      } catch (err) {
-        s.console.log(`Rummage: active probe error (${safeError(err)})`);
+      const attempts =
+        probe.attempts !== undefined
+          ? probe.attempts(o)
+          : probe.build !== undefined
+            ? [{ mutation: probe.build(o) }]
+            : [];
+      for (const attempt of attempts) {
+        if (sends >= SENDS_PER_EXCHANGE) break;
+        try {
+          const spec = request.toSpec();
+          spec.setHeader("X-Rummage-Probe", "1");
+          const mut = attempt.mutation;
+          if (mut.method !== undefined) spec.setMethod(mut.method);
+          if (mut.path !== undefined) spec.setPath(mut.path);
+          if (mut.rawQuery !== undefined) spec.setQuery(mut.rawQuery);
+          for (const [n, v] of mut.setHeaders ?? []) spec.setHeader(n, v);
+          for (const n of mut.removeHeaders ?? []) spec.removeHeader(n);
+          // Hard gate: never send outside the active Caido scope.
+          if (!s.requests.inScope(spec)) break;
+          sends += 1;
+          const res = await s.requests.send(spec);
+          const probeObs = observe(toRaw(res.request, res.response));
+          const verdict = probe.judge(probeObs, o, attempt);
+          if (verdict === undefined) continue;
+          await s.findings.create({
+            title: `Rummage (active): ${probe.title}`,
+            reporter: "Rummage (active)",
+            request,
+            dedupeKey: key,
+            description: renderActive(probe, verdict),
+          });
+          break; // one confirmation per endpoint per probe
+        } catch (err) {
+          s.console.log(`Rummage: active probe error (${safeError(err)})`);
+        }
       }
     }
   });
