@@ -62,7 +62,11 @@ Feedback loops. "What else could we add (in scope)?" Follow Caido store rules. S
           default-on tier exactly as expected. Validates the whole backend adapter + findings API.
       REMAINING: active send-path (sdk.requests.send) — needs the UI Active toggle (frontend→backend
       RPC, not plain GraphQL); validate by hand in the Caido UI. The pure probe logic has 15 unit tests.
-- [~] P8 README — capabilities-forward text DONE; GIFs/pictures per category pending P7 (need live plugin)
+- [x] P8 README — capabilities-forward text + 4 real stills (config page, Active section, native
+      Findings panel populated, finding-detail showing CWE·OWASP·Confidence) shot from the live plugin
+      in caido-cli via the caido-pictures engine (scripts/rummage-pics.mjs + vm-pics-run.sh). Scoped
+      to high-value stills rather than a GIF per category (overkill); a weak-secret JWT crack GIF is
+      still TODO (needs a weak-secret-signed token in the seed traffic).
 - [ ] P9 "What else could we add" doc for user review
 
 ## Decisions made autonomously (user can override)

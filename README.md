@@ -9,7 +9,9 @@ telemetry, no network calls of its own: it reads what you proxied and tells you
 what's wrong. In Burp, passive scanning is "one thing." In Caido you'd normally
 run a stack of plugins. Rummage is the one-stop shop.
 
-<!-- media: docs/media/overview.gif (findings populating as you browse) -->
+![Rummage findings in Caido's native Findings panel](docs/media/findings.webp)
+
+*Findings land in Caido's own Findings panel under the "Rummage" reporter — here against a live DVA lab, deduped per host+check.*
 
 ## Why people ask "how did Burp never do it this way?"
 
@@ -42,7 +44,9 @@ run a stack of plugins. Rummage is the one-stop shop.
 
 ## The flagship: weak-secret JWTs
 
-<!-- media: docs/media/jwt-crack.gif (a finding showing recovered key + forged token) -->
+![A Rummage finding showing CWE, OWASP and confidence — no severity](docs/media/finding-detail.webp)
+
+*Every finding carries CWE · OWASP · a confidence degree and no severity, beside the exact request/response. The weak-secret JWT finding additionally embeds the recovered key and a forged token.*
 
 Rummage spots every JWT in a request or response (bearer header, cookie, body),
 and for each HS256 token it recomputes the signature against a bundled list of
@@ -80,6 +84,18 @@ copyleft project.
 See [`CHECKS.md`](CHECKS.md) for the full catalog, and
 [`ACTIVE_CHECKS.md`](ACTIVE_CHECKS.md) / [`TECHSTACK.md`](TECHSTACK.md) for the
 active-probe and fingerprint roadmaps.
+
+## Configure what runs
+
+![Rummage config page — tiers and per-check toggles](docs/media/config.webp)
+
+Pick exactly what fires: master-toggle a tier, or search and flip individual
+checks. The default is the Confirmed tier only.
+
+![The opt-in Active probes section, off by default](docs/media/active.webp)
+
+The Active tier is separate, off by default, and gated behind a safety banner —
+Rummage sends nothing until you turn it on.
 
 ## Privacy & store compliance
 
