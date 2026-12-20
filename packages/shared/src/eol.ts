@@ -31,6 +31,15 @@ export function normalizeProduct(product: string): string {
   if (p.startsWith("php")) return "php";
   if (p.startsWith("python")) return "python";
   if (p.startsWith("openssl")) return "openssl";
+  // Framework/CMS labels carry a parenthetical runtime — strip it to the key.
+  if (p.startsWith("django")) return "django";
+  if (p.startsWith("laravel")) return "laravel";
+  if (p === "next.js") return "nextjs";
+  if (p === "nuxt.js") return "nuxt";
+  if (p === "vue.js") return "vue";
+  if (p === "adobe coldfusion") return "coldfusion";
+  if (p === "asp.net core") return "dotnet";
+  if (p.startsWith("asp.net")) return "dotnetfx";
   return "";
 }
 

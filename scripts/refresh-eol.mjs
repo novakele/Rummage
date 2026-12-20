@@ -21,20 +21,49 @@ const OUT = join(
   "../packages/shared/src/data/eol.ts",
 );
 
-// endoflife.date slug → our EOL_DATA key. Only cycles we fingerprint.
+// endoflife.date slug → our EOL_DATA key. Only products Rummage fingerprints
+// (a slug that 404s is SKIPped and keeps any existing entry).
 const SLUGS = {
   php: "php",
   python: "python",
-  "angular.js": "angularjs",
+  angular: "angular",
   bootstrap: "bootstrap",
   nginx: "nginx",
   "apache-http-server": "apache",
   tomcat: "tomcat",
   openssl: "openssl",
+  // Runtimes / frameworks (user-requested wider coverage).
+  nodejs: "nodejs",
+  django: "django",
+  laravel: "laravel",
+  rails: "rails",
+  "spring-framework": "spring",
+  dotnet: "dotnet",
+  dotnetfx: "dotnetfx",
+  go: "go",
+  // CMS / apps.
+  wordpress: "wordpress",
+  drupal: "drupal",
+  joomla: "joomla",
+  jenkins: "jenkins",
+  coldfusion: "coldfusion",
+  // Datastores.
+  mysql: "mysql",
+  postgresql: "postgresql",
+  redis: "redis",
+  // Edge / servers / SPA.
+  varnish: "varnish",
+  nextjs: "nextjs",
+  nuxt: "nuxt",
+  vue: "vue",
 };
 
-// Products endoflife.date does not track — kept by hand.
+// Products endoflife.date does not track (or dropped) — kept by hand.
 const MANUAL = {
+  // AngularJS left endoflife.date's API; 1.x reached EOL 2022-01-01.
+  angularjs: [
+    { cycle: "1", released: "2010-10-20", eol: "2022-01-01", latest: "1.8.3" },
+  ],
   jquery: [
     { cycle: "3", released: "2016-06-09", eol: false, latest: "3.7.1" },
     { cycle: "2", released: "2013-04-18", eol: true, latest: "2.2.4" },

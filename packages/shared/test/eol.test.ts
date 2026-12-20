@@ -19,8 +19,9 @@ describe("lookupEol", () => {
   });
 
   it("picks the longest matching cycle", () => {
+    // 1.27.3 → the "1.27" cycle (not a shorter prefix); past its EOL date.
     expect(lookupEol("nginx", "1.27.3", NOW)?.cycle).toBe("1.27");
-    expect(lookupEol("nginx", "1.27.3", NOW)?.isEol).toBe(false);
+    expect(lookupEol("nginx", "1.27.3", NOW)?.isEol).toBe(true);
   });
 
   it("answers product-level for a single-cycle dead product with no version", () => {
@@ -28,12 +29,23 @@ describe("lookupEol", () => {
     expect(i.isEol).toBe(true);
   });
 
-  it("does not confuse modern Angular with AngularJS", () => {
-    expect(lookupEol("Angular", "17.0.2", NOW)).toBeUndefined();
+  it("maps modern Angular to its own key, distinct from AngularJS", () => {
+    const i = lookupEol("Angular", "17.0.2", NOW)!;
+    expect(i.product).toBe("angular");
+    expect(i.cycle).toBe("17");
+    // AngularJS 1.x resolves to the legacy entry, never the modern key.
+    expect(lookupEol("AngularJS", "1.8.3", NOW)?.product).toBe("angularjs");
   });
 
   it("returns undefined for products not in the snapshot", () => {
     expect(lookupEol("Express", "4.18.2", NOW)).toBeUndefined();
+  });
+
+  it("maps suffixed framework labels to their EOL key", () => {
+    // Fingerprint labels carry a runtime suffix / vendor prefix.
+    expect(lookupEol("Django (Python)", "3.2.0", NOW)?.product).toBe("django");
+    expect(lookupEol("ASP.NET", "4.0.30319", NOW)?.product).toBe("dotnetfx");
+    expect(lookupEol("ASP.NET Core", "8.0.0", NOW)?.product).toBe("dotnet");
   });
 
   it("needs a version for a multi-cycle product", () => {
