@@ -100,11 +100,23 @@ export const transportAuthChecks: Check[] = [
     {
       when: (o) => o.tls && html(o),
       run: ({ o, emit }) => {
-        if (
-          /<(?:script|img|iframe|link|audio|video|source|embed|object|track)\b[^>]*?\b(?:src|href|data)\s*=\s*["']?http:\/\//i.test(
+        // Tags that fetch a sub-resource via src/data — always mixed content.
+        const subresource =
+          /<(?:script|img|iframe|audio|video|source|embed|object|track)\b[^>]*?\b(?:src|data)\s*=\s*["']?http:\/\//i.test(
             o.resBody,
-          )
-        )
+          );
+        // <link href=http://> is mixed content ONLY for fetched rels; metadata
+        // links (canonical, alternate, dns-prefetch, preconnect…) are not.
+        const link =
+          !subresource &&
+          (o.resBody.match(/<link\b[^>]*>/gi) ?? []).some(
+            (tag) =>
+              /\bhref\s*=\s*["']?http:\/\//i.test(tag) &&
+              /\brel\s*=\s*["']?(?:stylesheet|icon|shortcut icon|apple-touch-icon|mask-icon|preload|prefetch|manifest)\b/i.test(
+                tag,
+              ),
+          );
+        if (subresource || link)
           emit({
             dedupe: "mixed",
             confidence: "high",

@@ -122,6 +122,14 @@ describe("§3 Cookies & sessions", () => {
     expect(ids(ex({ url: "https://shop.test/app?page=2" }))).not.toContain(
       "cookie-session-id-in-url",
     );
+    // Ambiguous `sid` with a token-shaped value → flagged (medium).
+    expect(
+      ids(ex({ url: "https://shop.test/app?sid=a8Xk29fLq0ZmWpQ7Rn4B" })),
+    ).toContain("cookie-session-id-in-url");
+    // Ambiguous `sid` with a benign short value → NOT flagged (FP guard).
+    expect(ids(ex({ url: "https://shop.test/app?sid=5" }))).not.toContain(
+      "cookie-session-id-in-url",
+    );
   });
 
   it("44 flags a session ID leaked in Referer", () => {

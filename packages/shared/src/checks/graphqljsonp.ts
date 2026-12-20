@@ -485,17 +485,20 @@ export const graphqlJsonpChecks: Check[] = [
         if (CSRF_HEADERS.some((h) => o.reqHeaders.has(h))) return;
         // Has an anti-CSRF token in the body?
         if (CSRF_TOKEN_BODY.test(o.reqBody)) return;
-        // SameSite protection visible on a session cookie set in THIS response?
+        // Precision gate: only fire when we can SEE a weak session cookie being
+        // set in THIS response (SameSite=None/unset). Without that we can't tell
+        // the request isn't already protected by a SameSite=Lax/Strict cookie
+        // set earlier, so a blind guess is the dominant FP source — skip it.
         const sessionSet = o.setCookies.find((c) =>
           isLikelySessionCookie(c.name),
         );
-        const ss = sessionSet?.sameSite;
+        if (sessionSet === undefined) return;
+        const ss = sessionSet.sameSite;
         if (ss === "strict" || ss === "lax") return;
         emit({
           dedupe: hashValue(o.method + " " + o.path),
-          // Higher when we can see the session cookie is SameSite=None/unset here.
-          confidence: sessionSet ? "medium" : "low",
-          evidence: `State-changing \`${o.method}\` with a session cookie, no anti-CSRF token (body/header), and no SameSite=Strict/Lax protection.`,
+          confidence: "medium",
+          evidence: `State-changing \`${o.method}\` sets a session cookie without SameSite=Strict/Lax and carries no anti-CSRF token (body/header).`,
         });
       },
     },

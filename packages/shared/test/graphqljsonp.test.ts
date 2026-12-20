@@ -266,6 +266,17 @@ describe("§23 CSRF", () => {
     expect(ids(neg)).not.toContain("csrf-missing-token");
   });
 
+  it("csrf-missing-token suppressed when no weak Set-Cookie is visible this response", () => {
+    // Precision gate: can't see the session cookie's SameSite here, so don't guess.
+    const neg = ex({
+      method: "POST",
+      url: "https://shop.test/account/update",
+      reqHeaders: { Cookie: ["sessionid=abc123"] },
+      reqBody: "name=bob",
+    });
+    expect(ids(neg)).not.toContain("csrf-missing-token");
+  });
+
   it("csrf-missing-token suppressed when the session cookie is SameSite=Lax", () => {
     const neg = ex({
       method: "POST",

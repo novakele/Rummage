@@ -23,19 +23,28 @@ function stripDot(d: string): string {
   return d.startsWith(".") ? d.slice(1) : d;
 }
 
-/** Session-id parameter names that matter in a URL / Referer (#43/#44). */
+/** Unambiguous session-id parameter names (#43/#44): framework-specific, so a
+ *  hit is high-confidence regardless of value shape. */
 const URL_SESSION_NAMES = new Set([
   "jsessionid",
   "phpsessid",
-  "sessionid",
-  "sid",
   "cfid",
   "cftoken",
   "asp.net_sessionid",
   ".aspxauth",
 ]);
+/** Ambiguous names (`sid`/`sessionid`) — also used for benign ids (sort ids,
+ *  page ids). Only treat as a leak when the VALUE looks like a real session
+ *  token, which kills the dominant FP source. */
+const AMBIGUOUS_SESSION_NAMES = new Set(["sid", "sessionid"]);
+/** A session-token-shaped value: long + opaque (hex/base64url/alnum), not a
+ *  short int or word. 16 chars is the floor for any real session id. */
+const SESSION_TOKEN_RE = /^[A-Za-z0-9%._-]{16,}$/;
+const looksLikeSessionToken = (v: string): boolean => SESSION_TOKEN_RE.test(v);
 const REFERER_SESSION_RE =
-  /[?&;](?:jsessionid|phpsessid|sessionid|sid|cfid|cftoken|asp\.net_sessionid)=/i;
+  /[?&;](?:jsessionid|phpsessid|cfid|cftoken|asp\.net_sessionid)=/i;
+/** Ambiguous name in Referer, but only with a token-shaped value. */
+const REFERER_AMBIG_RE = /[?&;](?:sid|sessionid)=([A-Za-z0-9%._-]{16,})(?:[&;]|$)/i;
 
 /** Decode an F5 BIG-IP persistence cookie value → "ip:port", or undefined (#48). */
 const BIGIP_RE = /^(\d+)\.(\d{1,5})\.0000$/;
@@ -289,13 +298,18 @@ export const cookiesChecks: Check[] = [
     {
       when: (o) => o.query.length > 0 || o.path.includes(";"),
       run: ({ o, emit }) => {
-        for (const q of o.query)
-          if (URL_SESSION_NAMES.has(q.name.toLowerCase()))
+        for (const q of o.query) {
+          const name = q.name.toLowerCase();
+          const ambiguous = AMBIGUOUS_SESSION_NAMES.has(name);
+          // Ambiguous names only count when the value is token-shaped.
+          if (ambiguous && !looksLikeSessionToken(q.value)) continue;
+          if (URL_SESSION_NAMES.has(name) || ambiguous)
             emit({
               dedupe: "url",
-              confidence: "high",
+              confidence: ambiguous ? "medium" : "high",
               evidence: `Session id \`${q.name}\` is carried in the URL query string (logged, cached, Referer-leaked).`,
             });
+        }
         if (/;\s*jsessionid=/i.test(o.path))
           emit({
             dedupe: "path",
@@ -318,12 +332,20 @@ export const cookiesChecks: Check[] = [
       when: (o) => o.reqHeaders.has("referer"),
       run: ({ o, emit }) => {
         const ref = o.reqHeaders.get("referer");
-        if (ref !== undefined && REFERER_SESSION_RE.test(ref))
+        if (ref === undefined) return;
+        if (REFERER_SESSION_RE.test(ref))
           emit({
             dedupe: "host",
             confidence: "high",
             evidence:
               "A session id is carried in the outbound `Referer` header.",
+          });
+        else if (REFERER_AMBIG_RE.test(ref))
+          emit({
+            dedupe: "host",
+            confidence: "medium",
+            evidence:
+              "A session-id-shaped value is carried in the outbound `Referer` header.",
           });
       },
     },

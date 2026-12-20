@@ -39,6 +39,14 @@ describe("§5 transport & cleartext", () => {
     expect(
       ids(ex(htmlRes('<script src="https://cdn.shop.test/a.js"></script>'))),
     ).not.toContain("transport-mixed-content");
+    // <link rel=stylesheet href=http://> IS mixed content.
+    expect(
+      ids(ex(htmlRes('<link rel="stylesheet" href="http://cdn.shop.test/a.css">'))),
+    ).toContain("transport-mixed-content");
+    // <link rel=canonical href=http://> is metadata, NOT a sub-resource (FP).
+    expect(
+      ids(ex(htmlRes('<link rel="canonical" href="http://shop.test/page">'))),
+    ).not.toContain("transport-mixed-content");
   });
 
   it("transport-form-action-http: https page posts to http", () => {
