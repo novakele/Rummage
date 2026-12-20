@@ -49,8 +49,12 @@ const probed = new Set<string>();
 const faviconProbed = new Set<string>();
 const PROBE_MARKER = "x-rummage-probe";
 const PROBE_CAP = 10000;
-/** Max probe requests sent per observed exchange (bounds payload fan-out). */
-const SENDS_PER_EXCHANGE = 60;
+/** Max probe requests sent per observed exchange (bounds payload fan-out).
+ *  Sized so every probe gets its full attempt budget in array order rather than
+ *  later probes (e.g. SQLi) starving: 5 payload probes x 24 attempts + the
+ *  handful of safe probes. Deduped per endpoint, so this is a one-time cost.
+ *  shortcut: fixed cap, raise if more payload probes are added. */
+const SENDS_PER_EXCHANGE = 150;
 
 interface ReqLike {
   getHost(): string;
@@ -372,6 +376,7 @@ export function init(sdk: SDK<API>): void {
       for (const attempt of attempts) {
         if (sends >= SENDS_PER_EXCHANGE) break;
         try {
+          // Fresh spec per attempt, built from the original request.
           const spec = request.toSpec();
           spec.setHeader("X-Rummage-Probe", "1");
           const mut = attempt.mutation;
@@ -380,8 +385,9 @@ export function init(sdk: SDK<API>): void {
           if (mut.rawQuery !== undefined) spec.setQuery(mut.rawQuery);
           for (const [n, v] of mut.setHeaders ?? []) spec.setHeader(n, v);
           for (const n of mut.removeHeaders ?? []) spec.removeHeader(n);
-          // Hard gate: never send outside the active Caido scope.
-          if (!s.requests.inScope(spec)) break;
+          // Hard gate: never send outside the active Caido scope. Skip just
+          // this attempt (not the whole probe) if it falls out of scope.
+          if (!s.requests.inScope(spec)) continue;
           sends += 1;
           const res = await s.requests.send(spec);
           const probeObs = observe(toRaw(res.request, res.response));

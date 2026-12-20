@@ -142,7 +142,9 @@ function rawQueryWith(o: Observed, target: string, payload: string): string {
     .join("&");
 }
 
-/** One GET attempt per (matching param × payload), capped. */
+/** One GET attempt per (payload × matching param), capped. Payload-outer so
+ *  that under the cap every candidate param gets a fair share of payloads
+ *  (otherwise the first param alone eats the whole budget). */
 function injectEach(
   o: Observed,
   payloads: readonly string[],
@@ -150,8 +152,8 @@ function injectEach(
 ): ProbeAttempt[] {
   const out: ProbeAttempt[] = [];
   const params = o.query.filter(paramOk).slice(0, PAYLOAD_PARAM_CAP);
-  for (const p of params)
-    for (const payload of payloads) {
+  for (const payload of payloads)
+    for (const p of params) {
       if (out.length >= PAYLOAD_ATTEMPT_CAP) return out;
       out.push({
         mutation: { method: "GET", rawQuery: rawQueryWith(o, p.name, payload) },
@@ -394,8 +396,8 @@ export const ACTIVE_PROBES: readonly ActiveProbe[] = [
     attempts: (o) => {
       const out: ProbeAttempt[] = [];
       const params = o.query.slice(0, PAYLOAD_PARAM_CAP);
-      for (const p of params)
-        for (const s of SSTI_PROBES) {
+      for (const s of SSTI_PROBES)
+        for (const p of params) {
           if (out.length >= PAYLOAD_ATTEMPT_CAP) return out;
           out.push({
             mutation: {
