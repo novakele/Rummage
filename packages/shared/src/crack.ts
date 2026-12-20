@@ -7,13 +7,18 @@
  * mint a new, validly-signed token — proof the key is trivially forgeable.
  *
  * Signature formats reimplemented from the public JWS spec (RFC 7515), not
- * copied from any GPL/AGPL project.
- *
- * shortcut: HS256 only; HS384/HS512 need SHA-384/512 — add when a real target
- * needs them (HS256 is the overwhelming majority of weak-secret JWTs).
+ * copied from any GPL/AGPL project. Covers the whole HMAC family: HS256/384/512.
  */
 import { base64urlDecode, base64urlEncode, utf8Bytes } from "./crypto/bytes";
 import { hmacSha256 } from "./crypto/sha256";
+import { hmacSha384, hmacSha512 } from "./crypto/sha512";
+
+/** HMAC JWS algorithms we can recompute (and therefore crack/forge) offline. */
+const HMAC_ALGS: Record<string, (k: readonly number[], m: readonly number[]) => number[]> = {
+  HS256: hmacSha256,
+  HS384: hmacSha384,
+  HS512: hmacSha512,
+};
 
 export interface JwtParts {
   alg: string;
@@ -68,39 +73,50 @@ export function parseJwt(token: string): JwtParts | undefined {
   return { alg, header, payload, signingInput: `${h}.${p}`, signature: sig };
 }
 
-/** HS256 signature (base64url) of a signing input under `secret`. */
-export function hs256Signature(signingInput: string, secret: string): string {
-  return base64urlEncode(
-    hmacSha256(utf8Bytes(secret), utf8Bytes(signingInput)),
-  );
+/** HMAC-JWS signature (base64url) of a signing input under `secret` for `alg`. */
+export function hsSignature(
+  alg: string,
+  signingInput: string,
+  secret: string,
+): string | undefined {
+  const mac = HMAC_ALGS[alg];
+  if (mac === undefined) return undefined;
+  return base64urlEncode(mac(utf8Bytes(secret), utf8Bytes(signingInput)));
 }
 
-/** True if `token` is an HMAC-signed JWT whose alg we can crack. */
+/** HS256 signature (base64url) of a signing input under `secret`. */
+export function hs256Signature(signingInput: string, secret: string): string {
+  return hsSignature("HS256", signingInput, secret)!;
+}
+
+/** True if `token` is an HMAC-signed JWT whose alg we can crack (HS256/384/512). */
 export function isCrackableJwt(token: string): boolean {
   const j = parseJwt(token);
-  return j !== undefined && j.alg === "HS256";
+  return j !== undefined && j.alg in HMAC_ALGS;
 }
 
 /**
- * Try each secret against the token's HS256 signature. Returns the first secret
- * that reproduces the signature, or `undefined`. Offline; no early-exit timing
- * concern (we are the attacker's side, verifying our own capture).
+ * Try each secret against the token's HMAC signature (HS256/384/512). Returns
+ * the first secret that reproduces the signature, or `undefined`. Offline; no
+ * early-exit timing concern (we are the attacker's side, verifying our capture).
  */
 export function crackJwtHs(
   token: string,
   secrets: Iterable<string>,
 ): string | undefined {
   const j = parseJwt(token);
-  if (j === undefined || j.alg !== "HS256") return undefined;
+  if (j === undefined || !(j.alg in HMAC_ALGS)) return undefined;
   for (const secret of secrets) {
-    if (hs256Signature(j.signingInput, secret) === j.signature) return secret;
+    if (hsSignature(j.alg, j.signingInput, secret) === j.signature)
+      return secret;
   }
   return undefined;
 }
 
 /**
- * Mint a new HS256 token signed with `secret`, optionally overriding claims.
- * The header's alg is forced to HS256. Returns the compact token.
+ * Mint a new token signed with `secret`, optionally overriding claims. Keeps the
+ * token's own HMAC alg (HS256/384/512) so the forgery matches the target. Returns
+ * the compact token, or `undefined` if the alg isn't an HMAC we support.
  */
 export function forgeJwtHs(
   token: string,
@@ -108,11 +124,11 @@ export function forgeJwtHs(
   claimEdits: Record<string, unknown> = {},
 ): string | undefined {
   const j = parseJwt(token);
-  if (j === undefined) return undefined;
-  const header = { ...j.header, alg: "HS256", typ: j.header["typ"] ?? "JWT" };
+  if (j === undefined || !(j.alg in HMAC_ALGS)) return undefined;
+  const header = { ...j.header, alg: j.alg, typ: j.header["typ"] ?? "JWT" };
   const payload = { ...j.payload, ...claimEdits };
   const h = base64urlEncode(utf8Bytes(JSON.stringify(header)));
   const p = base64urlEncode(utf8Bytes(JSON.stringify(payload)));
   const signingInput = `${h}.${p}`;
-  return `${signingInput}.${hs256Signature(signingInput, secret)}`;
+  return `${signingInput}.${hsSignature(j.alg, signingInput, secret)!}`;
 }

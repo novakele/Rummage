@@ -6,12 +6,15 @@ import {
   forgeJwtHs,
   hmacSha256,
   hs256Signature,
+  hsSignature,
   isCrackableJwt,
   observe,
   parseJwt,
   type RawExchange,
   scan,
   sha256,
+  sha384,
+  sha512,
   utf8Bytes,
   WEAK_JWT_SECRETS,
   weakSecretChecks,
@@ -49,6 +52,21 @@ describe("sha256 / hmac (known vectors)", () => {
       "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843",
     );
   });
+  it("SHA-512 of 'abc'", () => {
+    expect(hex(sha512(utf8Bytes("abc")))).toBe(
+      "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f",
+    );
+  });
+  it("SHA-512 of empty string", () => {
+    expect(hex(sha512([]))).toBe(
+      "cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e",
+    );
+  });
+  it("SHA-384 of 'abc'", () => {
+    expect(hex(sha384(utf8Bytes("abc")))).toBe(
+      "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7",
+    );
+  });
 });
 
 describe("JWT crack / forge", () => {
@@ -75,6 +93,21 @@ describe("JWT crack / forge", () => {
     // The forged signature must be self-consistent under the same secret.
     expect(hs256Signature(j.signingInput, "secret")).toBe(j.signature);
   });
+
+  for (const alg of ["HS384", "HS512"] as const) {
+    it(`cracks and forges an ${alg} token (keeps alg)`, () => {
+      const h = base64urlEncode(utf8Bytes(JSON.stringify({ alg, typ: "JWT" })));
+      const p = base64urlEncode(utf8Bytes(JSON.stringify({ sub: "1" })));
+      const t = `${h}.${p}.${hsSignature(alg, `${h}.${p}`, "secret")!}`;
+      expect(isCrackableJwt(t)).toBe(true);
+      expect(crackJwtHs(t, WEAK_JWT_SECRETS)).toBe("secret");
+      const forged = forgeJwtHs(t, "secret", { role: "admin" })!;
+      const j = parseJwt(forged)!;
+      expect(j.alg).toBe(alg);
+      expect(j.payload["role"]).toBe("admin");
+      expect(hsSignature(alg, j.signingInput, "secret")).toBe(j.signature);
+    });
+  }
 });
 
 describe("weak-secret check (end to end)", () => {

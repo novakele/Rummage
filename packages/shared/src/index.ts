@@ -9,6 +9,7 @@ export * from "./redact";
 export * from "./decode";
 export * from "./jwt";
 export * from "./crypto/sha256";
+export * from "./crypto/sha512";
 export * from "./crypto/bytes";
 export * from "./crack";
 export * from "./active";

@@ -7,7 +7,7 @@
  * the recovered key and a freshly-forged token (the user owns this traffic — the
  * whole point of the check is to hand them a working forgery).
  */
-import { crackJwtHs, forgeJwtHs, isCrackableJwt } from "../crack";
+import { crackJwtHs, forgeJwtHs, isCrackableJwt, parseJwt } from "../crack";
 import { WEAK_JWT_SECRETS } from "../data/weak-secrets";
 import { defineCheck } from "../define";
 import { hashValue } from "../helpers";
@@ -55,12 +55,12 @@ export const weakSecretChecks: Check[] = [
           if (!isCrackableJwt(token)) continue;
           const secret = crackJwtHs(token, WEAK_JWT_SECRETS);
           if (secret === undefined) continue;
+          const alg = parseJwt(token)?.alg ?? "HMAC";
           const forged = forgeJwtHs(token, secret);
           emit({
             dedupe: hashValue(token),
             confidence: "high",
-            evidence:
-              "HS256 JWT verifies under a bundled weak/default secret — the key is recoverable offline.",
+            evidence: `${alg} JWT verifies under a bundled weak/default secret — the key is recoverable offline.`,
             secret,
             forged: forged ?? undefined,
           });
