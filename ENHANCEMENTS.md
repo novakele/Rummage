@@ -5,7 +5,7 @@ opt-in low-request active tier) that reports into Caido's native Findings. Nothi
 breaks the store rules (no telemetry, no network of our own, no self-update).
 
 Current state: **299 checks** (122 confirmed / 136 candidate / 41 info) + **5
-opt-in active probes**; 389 unit tests. Passive path and the active send-path
+opt-in active probes** (5 safe + 5 payload) plus favicon fingerprinting; 403 unit tests. Passive path and the active send-path
 (via the real UI toggle) both validated e2e on dva-docker.
 
 ## Done in the 2026-12-20 enhancement pass
@@ -33,21 +33,19 @@ opt-in active probes**; 389 unit tests. Passive path and the active send-path
 - **Custom weak-secret editor** — target-specific secrets in the config UI, fed
   into the crack flagship.
 - **Per-family reporters** — findings group as `Rummage: <family>` in the panel.
+- **Payload-style active probes** — reflected-XSS / path-traversal / open-redirect
+  / error-based-SQLi / SSTI confirm. Send *attack-shaped* traffic, so they sit
+  behind a **separate payload-consent tier** (default off even when Active is on)
+  with explicit "sends exploit attempts" labelling. Payloads from
+  PayloadsAllTheThings + SecLists; bounded, scope-gated, deduped.
+- **Active tech-stack detection** — `/favicon.ico` fetched once per host and
+  matched against a 714-entry Shodan-style favicon-hash table (nuclei-templates).
 
 ## Deferred (with rationale — these are genuine product/safety calls)
 
-- **Payload-style active probes** (reflected-XSS / path-traversal / open-redirect
-  confirm, HTTP method-override). These send *attack-shaped* traffic, unlike the
-  current header-only probes, so they need a separate **per-probe consent tier**
-  in the UI and clear "this sends exploit attempts" labelling. Worth doing, but it
-  should be an explicit opt-in the maintainer signs off on, not shipped silently.
 - **Custom secret _regexes_** in the editor. Arbitrary user regex is a ReDoS/FP
   risk the pure engine can't sandbox (no timeout in QuickJS). Would need a safe
   subset / validation step first. The weak-secret list editor (no regex) shipped.
-- **Active tech-stack detection** (favicon-hash table, 404 fingerprint, default-
-  file probe). The favicon table is a curated offline dataset we'd have to build
-  and maintain; the 404/default-file probes largely duplicate existing passive
-  checks. Low value-for-effort vs the passive fingerprinter we already ship.
 - **Full gitleaks ruleset as bundled data.** The high-precision subset is now
   hand-ported; the long tail is FP-heavy (generic `api_key=<hex>`) and would work
   against the "reduce false positives" goal. Add selectively if asked.

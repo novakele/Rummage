@@ -42,7 +42,13 @@ run a stack of plugins. Rummage is the one-stop shop.
   confirmation — "the JWT signature isn't actually checked," "`alg:none` is
   accepted," "CORS reflects any origin," "this endpoint serves data with no
   credentials." Five safe probes; off by default; Rummage sends nothing until you
-  say so.
+  say so. It also fetches `/favicon.ico` once per host to fingerprint the tech
+  stack from its Shodan-style hash (714-entry offline table).
+- **Payload probes (separate consent).** Behind a second, default-off toggle,
+  Rummage will inject real attack payloads — reflected XSS, path traversal/LFI,
+  open redirect, error-based SQLi, SSTI (sourced from PayloadsAllTheThings and
+  SecLists) — to *confirm* an injection, bounded and scope-gated. Intrusive;
+  only enable against systems you're authorized to attack.
 - **Rescan on demand.** A "Rescan history" button replays the project's
   already-captured traffic through the passive engine (read-only, deduped), so
   you catch issues in requests you proxied before enabling Rummage.
@@ -123,7 +129,7 @@ tiers/checks run; findings appear in Caido's **Findings** panel as you browse.
 
 ```sh
 pnpm install
-pnpm test        # 389 unit tests
+pnpm test        # 403 unit tests
 pnpm typecheck
 pnpm lint
 pnpm build       # produces dist/ + plugin_package.zip
