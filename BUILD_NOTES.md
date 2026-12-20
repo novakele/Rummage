@@ -29,7 +29,10 @@ Feedback loops. "What else could we add (in scope)?" Follow Caido store rules. S
       corpus to bundle as a data file later.
 - [ ] P2 §7/§8 JWT + framework-cookie crack-and-forge (the flagship)
 - [ ] P3 [?] Candidate + [i] Info checks (default-off) + confidence degree
-- [ ] P4 EOL enrichment (endoflife.date + retire.js snapshot + refresh script)
+- [x] P4 EOL enrichment — bundled endoflife.date-style snapshot (data/eol.ts, 12 products) + pure
+      lookup (eol.ts: lookupEol/enrichEol, isEol computed vs scan date, modern-Angular≠AngularJS
+      guard) wired into §16 fingerprint findings (release/EOL/latest in notes). Dev-time
+      scripts/refresh-eol.mjs regenerates from the API. 10 EOL tests; 351 total green.
 - [ ] P5 Frontend config UI (tier/per-check toggles, wordlists, "Scan now"), house style
 - [ ] P6 Adversarial agent passes (missing / edge / FP / improvements) + fix loop
 - [ ] P7 VM/docker validation on dva-docker (real services, regression)

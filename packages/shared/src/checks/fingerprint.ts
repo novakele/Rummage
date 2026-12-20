@@ -10,6 +10,7 @@
  * decoder used (in observe); nothing here touches network/Node/DOM globals.
  */
 import { defineCheck, type RunArgs } from "../define";
+import { enrichEol } from "../eol";
 import { hashValue, hasTextBody } from "../helpers";
 import type { Check, Confidence, Observed } from "../types";
 
@@ -85,12 +86,14 @@ function emitTable(sigs: readonly Sig[], prefix: string, a: RunArgs): void {
     const m = matchSig(a.o, s.where);
     if (m === undefined) continue;
     const ver = m.version;
+    const eol = enrichEol(s.product, ver);
+    const notes = eol !== undefined ? [...(s.notes ?? []), eol] : s.notes;
     a.emit({
       dedupe: hashValue(s.product + (ver ?? "")),
       confidence: s.confidence,
       title: `${prefix}: ${s.product}${ver !== undefined ? ` ${ver}` : ""}`,
       evidence: `Detected ${s.product}${ver !== undefined ? `/${ver}` : ""} (${s.source})`,
-      notes: s.notes,
+      notes,
     });
   }
 }

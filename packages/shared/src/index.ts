@@ -11,6 +11,8 @@ export * from "./jwt";
 export * from "./crypto/sha256";
 export * from "./crypto/bytes";
 export * from "./crack";
+export * from "./eol";
 export * from "./data/weak-secrets";
+export * from "./data/eol";
 export { weakSecretChecks } from "./checks/weaksecret";
 export { ALL_CHECKS, defaultEnabled } from "./checks";
