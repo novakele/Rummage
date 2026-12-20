@@ -41,7 +41,9 @@ function ex(p: Partial<RawExchange>): RawExchange {
 }
 const ids = (r: RawExchange): string[] =>
   scan(observe(r), oauthSamlChecks).map((f) => f.checkId);
-const url = (u: string): Partial<RawExchange> => ({ url: `https://shop.test${u}` });
+const url = (u: string): Partial<RawExchange> => ({
+  url: `https://shop.test${u}`,
+});
 const post = (body: string, tls = true): Partial<RawExchange> => ({
   method: "POST",
   tls,
@@ -51,28 +53,60 @@ const post = (body: string, tls = true): Partial<RawExchange> => ({
 
 describe("§9 OAuth / OIDC passive checks", () => {
   it("token in URL fragment vs query", () => {
-    expect(ids(ex(url("/cb#access_token=xyz")))).toContain("oauth-token-in-fragment");
-    expect(ids(ex(url("/cb?access_token=xyz")))).not.toContain("oauth-token-in-fragment");
+    expect(ids(ex(url("/cb#access_token=xyz")))).toContain(
+      "oauth-token-in-fragment",
+    );
+    expect(ids(ex(url("/cb?access_token=xyz")))).not.toContain(
+      "oauth-token-in-fragment",
+    );
   });
 
   it("implicit flow response_type", () => {
-    expect(ids(ex(url("/authorize?response_type=token")))).toContain("oauth-implicit-flow");
-    expect(ids(ex(url("/authorize?response_type=code")))).not.toContain("oauth-implicit-flow");
+    expect(ids(ex(url("/authorize?response_type=token")))).toContain(
+      "oauth-implicit-flow",
+    );
+    expect(ids(ex(url("/authorize?response_type=code")))).not.toContain(
+      "oauth-implicit-flow",
+    );
   });
 
   it("missing state", () => {
-    expect(ids(ex(url("/authorize?response_type=code")))).toContain("oauth-missing-state");
-    expect(ids(ex(url("/authorize?response_type=code&state=abc")))).not.toContain("oauth-missing-state");
+    expect(ids(ex(url("/authorize?response_type=code")))).toContain(
+      "oauth-missing-state",
+    );
+    expect(
+      ids(ex(url("/authorize?response_type=code&state=abc"))),
+    ).not.toContain("oauth-missing-state");
   });
 
   it("missing PKCE", () => {
-    expect(ids(ex(url("/authorize?response_type=code")))).toContain("oauth-missing-pkce");
-    expect(ids(ex(url("/authorize?response_type=code&code_challenge=abc")))).not.toContain("oauth-missing-pkce");
+    expect(ids(ex(url("/authorize?response_type=code")))).toContain(
+      "oauth-missing-pkce",
+    );
+    expect(
+      ids(ex(url("/authorize?response_type=code&code_challenge=abc"))),
+    ).not.toContain("oauth-missing-pkce");
   });
 
   it("PKCE plain method", () => {
-    expect(ids(ex(url("/authorize?response_type=code&code_challenge=x&code_challenge_method=plain")))).toContain("oauth-pkce-plain");
-    expect(ids(ex(url("/authorize?response_type=code&code_challenge=x&code_challenge_method=S256")))).not.toContain("oauth-pkce-plain");
+    expect(
+      ids(
+        ex(
+          url(
+            "/authorize?response_type=code&code_challenge=x&code_challenge_method=plain",
+          ),
+        ),
+      ),
+    ).toContain("oauth-pkce-plain");
+    expect(
+      ids(
+        ex(
+          url(
+            "/authorize?response_type=code&code_challenge=x&code_challenge_method=S256",
+          ),
+        ),
+      ),
+    ).not.toContain("oauth-pkce-plain");
   });
 
   it("client_secret in front channel (value not echoed)", () => {
@@ -80,12 +114,18 @@ describe("§9 OAuth / OIDC passive checks", () => {
     expect(ids(r)).toContain("oauth-client-secret-exposed");
     for (const f of scan(observe(r), oauthSamlChecks))
       expect(f.evidence ?? "").not.toContain("super-sekret");
-    expect(ids(ex(url("/authorize?response_type=code")))).not.toContain("oauth-client-secret-exposed");
+    expect(ids(ex(url("/authorize?response_type=code")))).not.toContain(
+      "oauth-client-secret-exposed",
+    );
   });
 
   it("suspicious redirect_uri (off-host) but not same host", () => {
-    expect(ids(ex(url("/authorize?redirect_uri=https://evil.test/cb")))).toContain("oauth-redirect-uri-open");
-    expect(ids(ex(url("/authorize?redirect_uri=https://shop.test/cb")))).not.toContain("oauth-redirect-uri-open");
+    expect(
+      ids(ex(url("/authorize?redirect_uri=https://evil.test/cb"))),
+    ).toContain("oauth-redirect-uri-open");
+    expect(
+      ids(ex(url("/authorize?redirect_uri=https://shop.test/cb"))),
+    ).not.toContain("oauth-redirect-uri-open");
   });
 
   it("token/code in query vs fragment", () => {
@@ -94,18 +134,31 @@ describe("§9 OAuth / OIDC passive checks", () => {
   });
 
   it("id_token with alg:none", () => {
-    expect(ids(ex(url(`/cb#id_token=${H_NONE}.${P_SUB}.`)))).toContain("oauth-idtoken-weak");
-    expect(ids(ex(url(`/cb#id_token=${H_RS}.${P_SUB}.sig`)))).not.toContain("oauth-idtoken-weak");
+    expect(ids(ex(url(`/cb#id_token=${H_NONE}.${P_SUB}.`)))).toContain(
+      "oauth-idtoken-weak",
+    );
+    expect(ids(ex(url(`/cb#id_token=${H_RS}.${P_SUB}.sig`)))).not.toContain(
+      "oauth-idtoken-weak",
+    );
   });
 
   it("missing nonce on id_token flow", () => {
-    expect(ids(ex(url("/authorize?response_type=id_token")))).toContain("oauth-missing-nonce");
-    expect(ids(ex(url("/authorize?response_type=id_token&nonce=n")))).not.toContain("oauth-missing-nonce");
+    expect(ids(ex(url("/authorize?response_type=id_token")))).toContain(
+      "oauth-missing-nonce",
+    );
+    expect(
+      ids(ex(url("/authorize?response_type=id_token&nonce=n"))),
+    ).not.toContain("oauth-missing-nonce");
   });
 
   it("verbose error_description", () => {
     expect(
-      ids(ex({ resBody: '{"error_description":"java.lang.NullPointerException at /var/www/app.php"}' })),
+      ids(
+        ex({
+          resBody:
+            '{"error_description":"java.lang.NullPointerException at /var/www/app.php"}',
+        }),
+      ),
     ).toContain("oauth-verbose-error");
     expect(
       ids(ex({ resBody: '{"error_description":"Invalid scope"}' })),
@@ -115,33 +168,55 @@ describe("§9 OAuth / OIDC passive checks", () => {
 
 describe("§10 SAML passive checks", () => {
   it("unsigned Response/Assertion", () => {
-    expect(ids(ex(post(`SAMLResponse=${S_UNSIGNED}`)))).toContain("saml-response-unsigned");
-    expect(ids(ex(post(`SAMLResponse=${S_SIGNED_SHA256}`)))).not.toContain("saml-response-unsigned");
+    expect(ids(ex(post(`SAMLResponse=${S_UNSIGNED}`)))).toContain(
+      "saml-response-unsigned",
+    );
+    expect(ids(ex(post(`SAMLResponse=${S_SIGNED_SHA256}`)))).not.toContain(
+      "saml-response-unsigned",
+    );
   });
 
   it("assertion window expired/absent", () => {
-    expect(ids(ex(post(`SAMLResponse=${S_WINDOW_PAST}`)))).toContain("saml-assertion-window");
-    expect(ids(ex(post(`SAMLResponse=${S_WINDOW_FUT}`)))).not.toContain("saml-assertion-window");
+    expect(ids(ex(post(`SAMLResponse=${S_WINDOW_PAST}`)))).toContain(
+      "saml-assertion-window",
+    );
+    expect(ids(ex(post(`SAMLResponse=${S_WINDOW_FUT}`)))).not.toContain(
+      "saml-assertion-window",
+    );
   });
 
   it("SAML over cleartext http", () => {
-    expect(ids(ex(post(`SAMLResponse=${S_UNSIGNED}`, false)))).toContain("saml-cleartext");
-    expect(ids(ex(post(`SAMLResponse=${S_UNSIGNED}`, true)))).not.toContain("saml-cleartext");
+    expect(ids(ex(post(`SAMLResponse=${S_UNSIGNED}`, false)))).toContain(
+      "saml-cleartext",
+    );
+    expect(ids(ex(post(`SAMLResponse=${S_UNSIGNED}`, true)))).not.toContain(
+      "saml-cleartext",
+    );
   });
 
   it("sensitive attributes (names only)", () => {
     const r = ex(post(`SAMLResponse=${S_ATTRS}`));
     expect(ids(r)).toContain("saml-sensitive-attributes");
-    expect(ids(ex(post(`SAMLResponse=${S_UNSIGNED}`)))).not.toContain("saml-sensitive-attributes");
+    expect(ids(ex(post(`SAMLResponse=${S_UNSIGNED}`)))).not.toContain(
+      "saml-sensitive-attributes",
+    );
   });
 
   it("weak SHA-1 signature algorithm", () => {
-    expect(ids(ex(post(`SAMLResponse=${S_SIGNED_SHA1}`)))).toContain("saml-weak-sig-alg");
-    expect(ids(ex(post(`SAMLResponse=${S_SIGNED_SHA256}`)))).not.toContain("saml-weak-sig-alg");
+    expect(ids(ex(post(`SAMLResponse=${S_SIGNED_SHA1}`)))).toContain(
+      "saml-weak-sig-alg",
+    );
+    expect(ids(ex(post(`SAMLResponse=${S_SIGNED_SHA256}`)))).not.toContain(
+      "saml-weak-sig-alg",
+    );
   });
 
   it("XSW surface (multiple assertions)", () => {
-    expect(ids(ex(post(`SAMLResponse=${S_XSW}`)))).toContain("saml-xsw-surface");
-    expect(ids(ex(post(`SAMLResponse=${S_UNSIGNED}`)))).not.toContain("saml-xsw-surface");
+    expect(ids(ex(post(`SAMLResponse=${S_XSW}`)))).toContain(
+      "saml-xsw-surface",
+    );
+    expect(ids(ex(post(`SAMLResponse=${S_UNSIGNED}`)))).not.toContain(
+      "saml-xsw-surface",
+    );
   });
 });

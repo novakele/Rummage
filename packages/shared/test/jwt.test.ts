@@ -7,13 +7,16 @@ import { jwtChecks } from "../src/checks/jwt";
 const H_NONE = "eyJhbGciOiJub25lIn0"; // {"alg":"none"}
 const H_HS = "eyJhbGciOiJIUzI1NiJ9"; // {"alg":"HS256"}
 const H_KID = "eyJhbGciOiJIUzI1NiIsImtpZCI6ImtleS0xIn0"; // +kid
-const H_JKU = "eyJhbGciOiJIUzI1NiIsImprdSI6Imh0dHBzOi8vZXZpbC50ZXN0L2p3a3MuanNvbiJ9"; // +jku
+const H_JKU =
+  "eyJhbGciOiJIUzI1NiIsImprdSI6Imh0dHBzOi8vZXZpbC50ZXN0L2p3a3MuanNvbiJ9"; // +jku
 const H_JWK = "eyJhbGciOiJIUzI1NiIsImp3ayI6eyJrdHkiOiJvY3QifX0"; // +jwk
 const P_SUB = "eyJzdWIiOiIxIn0"; // {"sub":"1"}
 const P_EXP_FUT = "eyJzdWIiOiIxIiwiZXhwIjo5OTk5OTk5OTk5fQ"; // exp 9999999999
 const P_EXP_PAST = "eyJzdWIiOiIxIiwiZXhwIjoxfQ"; // exp 1
-const P_LIFE_LONG = "eyJzdWIiOiIxIiwiaWF0IjoxMDAwMDAwMDAwLCJleHAiOjEwMDA4NjQwMDF9"; // ~10d
-const P_LIFE_SHORT = "eyJzdWIiOiIxIiwiaWF0IjoxMDAwMDAwMDAwLCJleHAiOjEwMDAwMDA2MDB9"; // 600s
+const P_LIFE_LONG =
+  "eyJzdWIiOiIxIiwiaWF0IjoxMDAwMDAwMDAwLCJleHAiOjEwMDA4NjQwMDF9"; // ~10d
+const P_LIFE_SHORT =
+  "eyJzdWIiOiIxIiwiaWF0IjoxMDAwMDAwMDAwLCJleHAiOjEwMDAwMDA2MDB9"; // 600s
 const P_IAT = "eyJzdWIiOiIxIiwiaWF0IjoxMDAwMDAwMDAwfQ"; // has iat
 const P_SENS = "eyJzdWIiOiIxIiwiZW1haWwiOiJ4Iiwicm9sZXMiOiJhZG1pbiJ9"; // email+roles
 
@@ -54,7 +57,9 @@ describe("§7 JWT passive checks", () => {
 
   it("missing exp", () => {
     expect(ids(ex(auth(jwt(H_HS, P_SUB))))).toContain("jwt-missing-exp");
-    expect(ids(ex(auth(jwt(H_HS, P_EXP_FUT))))).not.toContain("jwt-missing-exp");
+    expect(ids(ex(auth(jwt(H_HS, P_EXP_FUT))))).not.toContain(
+      "jwt-missing-exp",
+    );
   });
 
   it("expired token on a 2xx request", () => {
@@ -62,23 +67,36 @@ describe("§7 JWT passive checks", () => {
     expect(ids(ex(auth(jwt(H_HS, P_EXP_FUT))))).not.toContain("jwt-expired");
     // Not from the request (body only) → not flagged as "presented".
     expect(
-      ids(ex({ resBody: jwt(H_HS, P_EXP_PAST), resHeaders: { "content-type": ["application/json"] } })),
+      ids(
+        ex({
+          resBody: jwt(H_HS, P_EXP_PAST),
+          resHeaders: { "content-type": ["application/json"] },
+        }),
+      ),
     ).not.toContain("jwt-expired");
   });
 
   it("excessive lifetime", () => {
-    expect(ids(ex(auth(jwt(H_HS, P_LIFE_LONG))))).toContain("jwt-excessive-lifetime");
-    expect(ids(ex(auth(jwt(H_HS, P_LIFE_SHORT))))).not.toContain("jwt-excessive-lifetime");
+    expect(ids(ex(auth(jwt(H_HS, P_LIFE_LONG))))).toContain(
+      "jwt-excessive-lifetime",
+    );
+    expect(ids(ex(auth(jwt(H_HS, P_LIFE_SHORT))))).not.toContain(
+      "jwt-excessive-lifetime",
+    );
   });
 
   it("missing iat/nbf", () => {
     expect(ids(ex(auth(jwt(H_HS, P_SUB))))).toContain("jwt-missing-iat-nbf");
-    expect(ids(ex(auth(jwt(H_HS, P_IAT))))).not.toContain("jwt-missing-iat-nbf");
+    expect(ids(ex(auth(jwt(H_HS, P_IAT))))).not.toContain(
+      "jwt-missing-iat-nbf",
+    );
   });
 
   it("sensitive claims", () => {
     expect(ids(ex(auth(jwt(H_HS, P_SENS))))).toContain("jwt-sensitive-claims");
-    expect(ids(ex(auth(jwt(H_HS, P_SUB))))).not.toContain("jwt-sensitive-claims");
+    expect(ids(ex(auth(jwt(H_HS, P_SUB))))).not.toContain(
+      "jwt-sensitive-claims",
+    );
   });
 
   it("kid surface", () => {
@@ -88,7 +106,9 @@ describe("§7 JWT passive checks", () => {
 
   it("jku/x5u surface", () => {
     expect(ids(ex(auth(jwt(H_JKU, P_SUB))))).toContain("jwt-jku-x5u-present");
-    expect(ids(ex(auth(jwt(H_HS, P_SUB))))).not.toContain("jwt-jku-x5u-present");
+    expect(ids(ex(auth(jwt(H_HS, P_SUB))))).not.toContain(
+      "jwt-jku-x5u-present",
+    );
   });
 
   it("embedded jwk", () => {
@@ -104,7 +124,9 @@ describe("§7 JWT passive checks", () => {
   });
 
   it("no JWT present → nothing fires", () => {
-    expect(ids(ex({ reqHeaders: { authorization: ["Bearer abc.def"] } }))).toEqual([]);
+    expect(
+      ids(ex({ reqHeaders: { authorization: ["Bearer abc.def"] } })),
+    ).toEqual([]);
   });
 
   it("redaction: evidence never contains the signature segment", () => {

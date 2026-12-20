@@ -114,9 +114,9 @@ describe("§12.131 IBAN", () => {
 
 describe("§12.132 US routing/ABA", () => {
   it("fires on an ABA-valid routing number", () => {
-    expect(
-      ids(ex({ resBody: '{"routing_number":"123456780"}' })),
-    ).toContain("pii-us-routing");
+    expect(ids(ex({ resBody: '{"routing_number":"123456780"}' }))).toContain(
+      "pii-us-routing",
+    );
   });
   it("does NOT fire when the ABA checksum is wrong", () => {
     expect(
@@ -181,7 +181,9 @@ describe("§12.137 health", () => {
     expect(ids(ex({ resBody: '{"mrn":"A12345"}' }))).toContain("pii-health");
   });
   it("fires on a checksum-valid NPI", () => {
-    expect(ids(ex({ resBody: '{"npi":"1234567893"}' }))).toContain("pii-health");
+    expect(ids(ex({ resBody: '{"npi":"1234567893"}' }))).toContain(
+      "pii-health",
+    );
   });
   it("does NOT fire on an invalid NPI", () => {
     expect(ids(ex({ resBody: '{"npi":"1234567890"}' }))).not.toContain(

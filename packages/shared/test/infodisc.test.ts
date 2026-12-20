@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { observe, scan, type RawExchange } from "../src";
+import { observe, type RawExchange, scan } from "../src";
 import { infodiscChecks } from "../src/checks/infodisc";
 
 function ex(p: Partial<RawExchange>): RawExchange {
@@ -23,9 +23,9 @@ const ids = (r: RawExchange): string[] =>
 
 describe("§13 information disclosure", () => {
   it("#140 server version banner", () => {
-    expect(
-      ids(ex({ resHeaders: { Server: ["Apache/2.4.49"] } })),
-    ).toContain("disclosure-server-version-banner");
+    expect(ids(ex({ resHeaders: { Server: ["Apache/2.4.49"] } }))).toContain(
+      "disclosure-server-version-banner",
+    );
     expect(
       ids(ex({ resHeaders: { "X-AspNet-Version": ["4.0.30319"] } })),
     ).toContain("disclosure-server-version-banner");
@@ -54,15 +54,15 @@ describe("§13 information disclosure", () => {
     expect(
       ids(ex({ resBody: "connection to 192.168.1.20 refused" })),
     ).toContain("disclosure-internal-ip");
-    expect(
-      ids(ex({ resHeaders: { "X-Real-Ip": ["8.8.8.8"] } })),
-    ).not.toContain("disclosure-internal-ip");
+    expect(ids(ex({ resHeaders: { "X-Real-Ip": ["8.8.8.8"] } }))).not.toContain(
+      "disclosure-internal-ip",
+    );
   });
 
   it("#143 internal hostname", () => {
-    expect(
-      ids(ex({ resBody: "upstream db01.corp is down" })),
-    ).toContain("disclosure-internal-hostname");
+    expect(ids(ex({ resBody: "upstream db01.corp is down" }))).toContain(
+      "disclosure-internal-hostname",
+    );
     expect(ids(ex({ resBody: "see https://example.com/" }))).not.toContain(
       "disclosure-internal-hostname",
     );
@@ -105,18 +105,18 @@ describe("§13 information disclosure", () => {
   });
 
   it("#147 directory listing", () => {
-    expect(
-      ids(ex({ resBody: "<title>Index of /uploads</title>" })),
-    ).toContain("disclosure-directory-listing");
+    expect(ids(ex({ resBody: "<title>Index of /uploads</title>" }))).toContain(
+      "disclosure-directory-listing",
+    );
     expect(ids(ex({ resBody: "<title>Home</title>" }))).not.toContain(
       "disclosure-directory-listing",
     );
   });
 
   it("#148 source code disclosure", () => {
-    expect(
-      ids(ex({ resBody: '<?php $_GET["id"]; echo $row; ?>' })),
-    ).toContain("disclosure-source-code");
+    expect(ids(ex({ resBody: '<?php $_GET["id"]; echo $row; ?>' }))).toContain(
+      "disclosure-source-code",
+    );
     expect(ids(ex({ resBody: "<p>a normal page</p>" }))).not.toContain(
       "disclosure-source-code",
     );
@@ -219,7 +219,7 @@ describe("§13 information disclosure", () => {
     expect(
       ids(
         ex({
-          resBody: "<wsdl:definitions xmlns:wsdl=\"http://x\">",
+          resBody: '<wsdl:definitions xmlns:wsdl="http://x">',
         }),
       ),
     ).toContain("disclosure-wsdl");

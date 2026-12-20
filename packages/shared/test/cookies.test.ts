@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { observe, type RawExchange, scan } from "../src";
 import { cookiesChecks } from "../src/checks/cookies";
-import { observe, scan, type RawExchange } from "../src";
 
 function ex(p: Partial<RawExchange>): RawExchange {
   return {
@@ -22,7 +22,8 @@ function ex(p: Partial<RawExchange>): RawExchange {
 const ids = (r: RawExchange): string[] =>
   scan(observe(r), cookiesChecks).map((f) => f.checkId);
 
-const sc = (v: string): RawExchange => ex({ resHeaders: { "Set-Cookie": [v] } });
+const sc = (v: string): RawExchange =>
+  ex({ resHeaders: { "Set-Cookie": [v] } });
 
 describe("§3 Cookies & sessions", () => {
   it("36 flags a session cookie without HttpOnly", () => {
@@ -50,7 +51,9 @@ describe("§3 Cookies & sessions", () => {
   });
 
   it("38 flags a session cookie with no SameSite", () => {
-    expect(ids(sc("sid=abc; Secure; HttpOnly"))).toContain("cookie-no-samesite");
+    expect(ids(sc("sid=abc; Secure; HttpOnly"))).toContain(
+      "cookie-no-samesite",
+    );
     expect(ids(sc("sid=abc; Secure; HttpOnly; SameSite=Lax"))).not.toContain(
       "cookie-no-samesite",
     );
@@ -75,9 +78,9 @@ describe("§3 Cookies & sessions", () => {
   });
 
   it("41 flags __Host-/__Secure- prefix misuse but not a compliant cookie", () => {
-    expect(ids(sc("__Host-sid=abc; Secure; Path=/; Domain=shop.test"))).toContain(
-      "cookie-prefix-misuse",
-    );
+    expect(
+      ids(sc("__Host-sid=abc; Secure; Path=/; Domain=shop.test")),
+    ).toContain("cookie-prefix-misuse");
     expect(ids(sc("__Secure-sid=abc; Path=/"))).toContain(
       "cookie-prefix-misuse",
     );
@@ -100,7 +103,9 @@ describe("§3 Cookies & sessions", () => {
       ),
     ).toContain("cookie-broad-scope");
     // leading dot, even on the exact host
-    expect(ids(sc("sid=abc; Domain=.shop.test"))).toContain("cookie-broad-scope");
+    expect(ids(sc("sid=abc; Domain=.shop.test"))).toContain(
+      "cookie-broad-scope",
+    );
     // scoped to the exact host → fine
     expect(ids(sc("sid=abc; Domain=shop.test"))).not.toContain(
       "cookie-broad-scope",
@@ -121,7 +126,11 @@ describe("§3 Cookies & sessions", () => {
 
   it("44 flags a session ID leaked in Referer", () => {
     expect(
-      ids(ex({ reqHeaders: { Referer: ["https://other.test/x?jsessionid=abc"] } })),
+      ids(
+        ex({
+          reqHeaders: { Referer: ["https://other.test/x?jsessionid=abc"] },
+        }),
+      ),
     ).toContain("cookie-session-id-in-referer");
     expect(
       ids(ex({ reqHeaders: { Referer: ["https://other.test/x?page=2"] } })),
@@ -132,9 +141,9 @@ describe("§3 Cookies & sessions", () => {
     expect(ids(sc("sid=abc; Max-Age=2592000"))).toContain(
       "cookie-persistent-session",
     );
-    expect(
-      ids(sc("sid=abc; Expires=Wed, 09 Jun 2099 10:18:14 GMT")),
-    ).toContain("cookie-persistent-session");
+    expect(ids(sc("sid=abc; Expires=Wed, 09 Jun 2099 10:18:14 GMT"))).toContain(
+      "cookie-persistent-session",
+    );
     // ephemeral session cookie → fine
     expect(ids(sc("sid=abc"))).not.toContain("cookie-persistent-session");
     // non-session persistent cookie → not this finding
@@ -213,9 +222,9 @@ describe("§3 Cookies & sessions", () => {
 
   it("50 flags a low-entropy session id", () => {
     expect(ids(sc("sid=12345"))).toContain("cookie-predictable-session-id");
-    expect(
-      ids(sc("sid=a8Xk29fLq0ZmWpQ7Rn4BtY6Dv3")),
-    ).not.toContain("cookie-predictable-session-id");
+    expect(ids(sc("sid=a8Xk29fLq0ZmWpQ7Rn4BtY6Dv3"))).not.toContain(
+      "cookie-predictable-session-id",
+    );
   });
 
   it("51 flags a session cookie sent on a cross-site request", () => {

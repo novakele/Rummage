@@ -125,7 +125,10 @@ describe("§21 GraphQL", () => {
   });
 
   it("graphql-get-based on GET ?query=", () => {
-    const pos = ex({ method: "GET", url: "https://api.test/graphql?query={me}" });
+    const pos = ex({
+      method: "GET",
+      url: "https://api.test/graphql?query={me}",
+    });
     expect(ids(pos)).toContain("graphql-get-based");
     const neg = ex({ method: "GET", url: "https://api.test/graphql" });
     expect(ids(neg)).not.toContain("graphql-get-based");
@@ -167,7 +170,8 @@ describe("§21 GraphQL", () => {
   it("graphql-apollo-tracing on extensions.tracing", () => {
     const pos = ex({
       resHeaders: JSON_CT,
-      resBody: '{"data":{},"extensions":{"tracing":{"version":1,"resolvers":[]}}}',
+      resBody:
+        '{"data":{},"extensions":{"tracing":{"version":1,"resolvers":[]}}}',
     });
     expect(ids(pos)).toContain("graphql-apollo-tracing");
     const neg = ex({
@@ -219,7 +223,7 @@ describe("§22 JSONP / XSSI", () => {
     const neg = ex({
       url: "https://api.test/users",
       resHeaders: JSON_CT,
-      resBody: ")]}'\n[{\"email\":\"a@b.test\"}]",
+      resBody: ')]}\'\n[{"email":"a@b.test"}]',
     });
     expect(ids(neg)).not.toContain("jsonp-xssi-no-guard");
   });

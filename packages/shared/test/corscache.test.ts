@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { observe, type RawExchange, scan } from "../src";
 import { corsCacheChecks } from "../src/checks/corscache";
-import { observe, scan, type RawExchange } from "../src";
 
 function ex(p: Partial<RawExchange>): RawExchange {
   return {
@@ -43,21 +43,25 @@ describe("§2 CORS", () => {
   });
 
   it("29 flags ACAO: *", () => {
-    expect(ids(ex({ resHeaders: { "Access-Control-Allow-Origin": ["*"] } }))).toContain(
-      "cors-acao-wildcard",
-    );
     expect(
-      ids(ex({ resHeaders: { "Access-Control-Allow-Origin": ["https://shop.test"] } })),
+      ids(ex({ resHeaders: { "Access-Control-Allow-Origin": ["*"] } })),
+    ).toContain("cors-acao-wildcard");
+    expect(
+      ids(
+        ex({
+          resHeaders: { "Access-Control-Allow-Origin": ["https://shop.test"] },
+        }),
+      ),
     ).not.toContain("cors-acao-wildcard");
   });
 
   it("30 flags ACAO: null", () => {
-    expect(ids(ex({ resHeaders: { "Access-Control-Allow-Origin": ["null"] } }))).toContain(
-      "cors-acao-null",
-    );
-    expect(ids(ex({ resHeaders: { "Access-Control-Allow-Origin": ["*"] } }))).not.toContain(
-      "cors-acao-null",
-    );
+    expect(
+      ids(ex({ resHeaders: { "Access-Control-Allow-Origin": ["null"] } })),
+    ).toContain("cors-acao-null");
+    expect(
+      ids(ex({ resHeaders: { "Access-Control-Allow-Origin": ["*"] } })),
+    ).not.toContain("cors-acao-null");
   });
 
   it("31 flags credentials + reflected origin, not credentials: false", () => {
@@ -90,7 +94,9 @@ describe("§2 CORS", () => {
       ids(
         ex({
           reqHeaders: { Origin: ["https://api.shop.test"] },
-          resHeaders: { "Access-Control-Allow-Origin": ["https://api.shop.test"] },
+          resHeaders: {
+            "Access-Control-Allow-Origin": ["https://api.shop.test"],
+          },
         }),
       ),
     ).toContain("cors-subdomain-trust");
@@ -128,7 +134,9 @@ describe("§2 CORS", () => {
       ids(ex({ resHeaders: { "Access-Control-Allow-Methods": ["*"] } })),
     ).toContain("cors-permissive-methods-headers");
     expect(
-      ids(ex({ resHeaders: { "Access-Control-Allow-Methods": ["GET, POST"] } })),
+      ids(
+        ex({ resHeaders: { "Access-Control-Allow-Methods": ["GET, POST"] } }),
+      ),
     ).not.toContain("cors-permissive-methods-headers");
   });
 
@@ -138,7 +146,8 @@ describe("§2 CORS", () => {
         ex({
           url: "https://shop.test/crossdomain.xml",
           resHeaders: { "Content-Type": ["text/x-cross-domain-policy"] },
-          resBody: '<cross-domain-policy><allow-access-from domain="*"/></cross-domain-policy>',
+          resBody:
+            '<cross-domain-policy><allow-access-from domain="*"/></cross-domain-policy>',
         }),
       ),
     ).toContain("cors-crossdomain-policy-wildcard");
@@ -146,7 +155,8 @@ describe("§2 CORS", () => {
       ids(
         ex({
           url: "https://shop.test/crossdomain.xml",
-          resBody: '<cross-domain-policy><allow-access-from domain="shop.test"/></cross-domain-policy>',
+          resBody:
+            '<cross-domain-policy><allow-access-from domain="shop.test"/></cross-domain-policy>',
         }),
       ),
     ).not.toContain("cors-crossdomain-policy-wildcard");
@@ -246,10 +256,18 @@ describe("§24b CORS", () => {
 
   it("278 flags Access-Control-Allow-Private-Network: true, not false", () => {
     expect(
-      ids(ex({ resHeaders: { "Access-Control-Allow-Private-Network": ["true"] } })),
+      ids(
+        ex({
+          resHeaders: { "Access-Control-Allow-Private-Network": ["true"] },
+        }),
+      ),
     ).toContain("cors-private-network");
     expect(
-      ids(ex({ resHeaders: { "Access-Control-Allow-Private-Network": ["false"] } })),
+      ids(
+        ex({
+          resHeaders: { "Access-Control-Allow-Private-Network": ["false"] },
+        }),
+      ),
     ).not.toContain("cors-private-network");
   });
 });

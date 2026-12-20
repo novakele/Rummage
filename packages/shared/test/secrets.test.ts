@@ -26,42 +26,138 @@ const ids = (r: RawExchange): string[] =>
 const x = (n: number): string => "x".repeat(n);
 const jwt = `eyJ${x(20)}.eyJ${x(20)}.${"y".repeat(20)}`;
 const positives: Array<{ id: string; raw: RawExchange; leak: string }> = [
-  { id: "secret-aws-access-key-id", raw: ex({ resBody: `{"k":"AKIAIOSFODNN7EXAMPLE"}` }), leak: "AKIAIOSFODNN7EXAMPLE" },
-  { id: "secret-google-api-key", raw: ex({ resBody: `{"k":"AIza${x(35)}"}` }), leak: `AIza${x(35)}` },
-  { id: "secret-gcp-oauth-client-secret", raw: ex({ resBody: `{"k":"GOCSPX-${x(28)}"}` }), leak: `GOCSPX-${x(28)}` },
+  {
+    id: "secret-aws-access-key-id",
+    raw: ex({ resBody: `{"k":"AKIAIOSFODNN7EXAMPLE"}` }),
+    leak: "AKIAIOSFODNN7EXAMPLE",
+  },
+  {
+    id: "secret-google-api-key",
+    raw: ex({ resBody: `{"k":"AIza${x(35)}"}` }),
+    leak: `AIza${x(35)}`,
+  },
+  {
+    id: "secret-gcp-oauth-client-secret",
+    raw: ex({ resBody: `{"k":"GOCSPX-${x(28)}"}` }),
+    leak: `GOCSPX-${x(28)}`,
+  },
   {
     id: "secret-gcp-service-account-json",
-    raw: ex({ resBody: `{"type":"service_account","private_key":"-----BEGIN PRIVATE KEY-----\\nMIIFAKEKEY\\n"}` }),
+    raw: ex({
+      resBody: `{"type":"service_account","private_key":"-----BEGIN PRIVATE KEY-----\\nMIIFAKEKEY\\n"}`,
+    }),
     leak: "MIIFAKEKEY",
   },
-  { id: "secret-github-token", raw: ex({ resBody: `{"k":"ghp_${x(36)}"}` }), leak: `ghp_${x(36)}` },
-  { id: "secret-github-fine-grained-pat", raw: ex({ resBody: `{"k":"github_pat_${x(82)}"}` }), leak: `github_pat_${x(82)}` },
-  { id: "secret-slack-token", raw: ex({ resBody: `{"k":"xoxb-111111111111-xxxxxxxxxxxx"}` }), leak: "xoxb-111111111111-xxxxxxxxxxxx" },
+  {
+    id: "secret-github-token",
+    raw: ex({ resBody: `{"k":"ghp_${x(36)}"}` }),
+    leak: `ghp_${x(36)}`,
+  },
+  {
+    id: "secret-github-fine-grained-pat",
+    raw: ex({ resBody: `{"k":"github_pat_${x(82)}"}` }),
+    leak: `github_pat_${x(82)}`,
+  },
+  {
+    id: "secret-slack-token",
+    raw: ex({ resBody: `{"k":"xoxb-111111111111-xxxxxxxxxxxx"}` }),
+    leak: "xoxb-111111111111-xxxxxxxxxxxx",
+  },
   {
     id: "secret-slack-webhook",
-    raw: ex({ resBody: `{"u":"https://hooks.slack.com/services/T00000000/B00000000/${"X".repeat(24)}"}` }),
+    raw: ex({
+      resBody: `{"u":"https://hooks.slack.com/services/T00000000/B00000000/${"X".repeat(24)}"}`,
+    }),
     leak: `https://hooks.slack.com/services/T00000000/B00000000/${"X".repeat(24)}`,
   },
-  { id: "secret-stripe-secret-key", raw: ex({ resBody: `{"k":"sk_live_${x(24)}"}` }), leak: `sk_live_${x(24)}` },
-  { id: "secret-twilio-api-key", raw: ex({ resBody: `{"sid":"SK${"0".repeat(32)}"}` }), leak: `SK${"0".repeat(32)}` },
-  { id: "secret-sendgrid-key", raw: ex({ resBody: `{"k":"SG.${x(22)}.${"y".repeat(43)}"}` }), leak: `SG.${x(22)}.${"y".repeat(43)}` },
-  { id: "secret-openai-key", raw: ex({ resBody: `{"k":"sk-${x(48)}"}` }), leak: `sk-${x(48)}` },
-  { id: "secret-anthropic-key", raw: ex({ resBody: `{"k":"sk-ant-${x(40)}"}` }), leak: `sk-ant-${x(40)}` },
-  { id: "secret-npm-token", raw: ex({ resBody: `{"k":"npm_${x(36)}"}` }), leak: `npm_${x(36)}` },
-  { id: "secret-pypi-token", raw: ex({ resBody: `{"k":"pypi-${x(40)}"}` }), leak: `pypi-${x(40)}` },
+  {
+    id: "secret-stripe-secret-key",
+    raw: ex({ resBody: `{"k":"sk_live_${x(24)}"}` }),
+    leak: `sk_live_${x(24)}`,
+  },
+  {
+    id: "secret-twilio-api-key",
+    raw: ex({ resBody: `{"sid":"SK${"0".repeat(32)}"}` }),
+    leak: `SK${"0".repeat(32)}`,
+  },
+  {
+    id: "secret-sendgrid-key",
+    raw: ex({ resBody: `{"k":"SG.${x(22)}.${"y".repeat(43)}"}` }),
+    leak: `SG.${x(22)}.${"y".repeat(43)}`,
+  },
+  {
+    id: "secret-openai-key",
+    raw: ex({ resBody: `{"k":"sk-${x(48)}"}` }),
+    leak: `sk-${x(48)}`,
+  },
+  {
+    id: "secret-anthropic-key",
+    raw: ex({ resBody: `{"k":"sk-ant-${x(40)}"}` }),
+    leak: `sk-ant-${x(40)}`,
+  },
+  {
+    id: "secret-npm-token",
+    raw: ex({ resBody: `{"k":"npm_${x(36)}"}` }),
+    leak: `npm_${x(36)}`,
+  },
+  {
+    id: "secret-pypi-token",
+    raw: ex({ resBody: `{"k":"pypi-${x(40)}"}` }),
+    leak: `pypi-${x(40)}`,
+  },
   {
     id: "secret-private-key",
-    raw: ex({ resBody: `-----BEGIN RSA PRIVATE KEY-----\nMIIEvQIBADANBgkqFAKEKEYMATERIAL1234567890abc\n-----END RSA PRIVATE KEY-----` }),
+    raw: ex({
+      resBody: `-----BEGIN RSA PRIVATE KEY-----\nMIIEvQIBADANBgkqFAKEKEYMATERIAL1234567890abc\n-----END RSA PRIVATE KEY-----`,
+    }),
     leak: "MIIEvQIBADANBgkqFAKEKEYMATERIAL1234567890abc",
   },
-  { id: "secret-db-connection-string", raw: ex({ resBody: `{"db":"postgres://admin:hunter2pass@db.internal:5432/app"}` }), leak: "hunter2pass" },
-  { id: "secret-basic-auth-url", raw: ex({ resBody: `{"u":"https://admin:hunter2pass@internal.test/path"}` }), leak: "hunter2pass" },
-  { id: "secret-jwt-in-body", raw: ex({ resBody: `{"token":"${jwt}"}` }), leak: jwt },
-  { id: "secret-generic-api-key", raw: ex({ resBody: `{"api_key":"A1b2C3d4E5f6G7h8"}` }), leak: "A1b2C3d4E5f6G7h8" },
-  { id: "secret-hardcoded-password", raw: ex({ resBody: `{"password":"S3cr3tP@ss9876"}` }), leak: "S3cr3tP@ss9876" },
-  { id: "secret-env-app-key", raw: ex({ resBody: `APP_NAME=shop\nAPP_KEY=base64:${x(40)}\nDB_HOST=localhost` }), leak: `base64:${x(40)}` },
-  { id: "secret-env-secret-line", raw: ex({ resBody: `DB_HOST=localhost\nDB_PASSWORD=S3cr3tP@ssw0rd123` }), leak: "S3cr3tP@ssw0rd123" },
-  { id: "secret-api-key-in-query", raw: ex({ url: "https://shop.test/x?api_key=A1b2C3d4E5f6G7h8X9z0" }), leak: "A1b2C3d4E5f6G7h8X9z0" },
+  {
+    id: "secret-db-connection-string",
+    raw: ex({
+      resBody: `{"db":"postgres://admin:hunter2pass@db.internal:5432/app"}`,
+    }),
+    leak: "hunter2pass",
+  },
+  {
+    id: "secret-basic-auth-url",
+    raw: ex({
+      resBody: `{"u":"https://admin:hunter2pass@internal.test/path"}`,
+    }),
+    leak: "hunter2pass",
+  },
+  {
+    id: "secret-jwt-in-body",
+    raw: ex({ resBody: `{"token":"${jwt}"}` }),
+    leak: jwt,
+  },
+  {
+    id: "secret-generic-api-key",
+    raw: ex({ resBody: `{"api_key":"A1b2C3d4E5f6G7h8"}` }),
+    leak: "A1b2C3d4E5f6G7h8",
+  },
+  {
+    id: "secret-hardcoded-password",
+    raw: ex({ resBody: `{"password":"S3cr3tP@ss9876"}` }),
+    leak: "S3cr3tP@ss9876",
+  },
+  {
+    id: "secret-env-app-key",
+    raw: ex({
+      resBody: `APP_NAME=shop\nAPP_KEY=base64:${x(40)}\nDB_HOST=localhost`,
+    }),
+    leak: `base64:${x(40)}`,
+  },
+  {
+    id: "secret-env-secret-line",
+    raw: ex({ resBody: `DB_HOST=localhost\nDB_PASSWORD=S3cr3tP@ssw0rd123` }),
+    leak: "S3cr3tP@ssw0rd123",
+  },
+  {
+    id: "secret-api-key-in-query",
+    raw: ex({ url: "https://shop.test/x?api_key=A1b2C3d4E5f6G7h8X9z0" }),
+    leak: "A1b2C3d4E5f6G7h8X9z0",
+  },
 ];
 
 describe("secrets checks — registry", () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+
+import { observe, type RawExchange, scan } from "../src";
 import { methodsSerialChecks } from "../src/checks/methodsserial";
-import { observe, scan, type RawExchange } from "../src";
 
 function ex(p: Partial<RawExchange>): RawExchange {
   return {
@@ -41,7 +42,10 @@ describe("§17 HTTP methods & protocol structure", () => {
     expect(
       ids(
         ex({
-          reqHeaders: { "transfer-encoding": ["chunked"], "content-length": ["5"] },
+          reqHeaders: {
+            "transfer-encoding": ["chunked"],
+            "content-length": ["5"],
+          },
           reqBody: "hello",
         }),
       ),
@@ -59,12 +63,12 @@ describe("§17 HTTP methods & protocol structure", () => {
     ).not.toContain("proto-te-obfuscated");
   });
   it("proto-duplicate-content-length", () => {
-    expect(
-      ids(ex({ reqHeaders: { "content-length": ["5", "6"] } })),
-    ).toContain("proto-duplicate-content-length");
-    expect(
-      ids(ex({ reqHeaders: { "content-length": ["5"] } })),
-    ).not.toContain("proto-duplicate-content-length");
+    expect(ids(ex({ reqHeaders: { "content-length": ["5", "6"] } }))).toContain(
+      "proto-duplicate-content-length",
+    );
+    expect(ids(ex({ reqHeaders: { "content-length": ["5"] } }))).not.toContain(
+      "proto-duplicate-content-length",
+    );
   });
   it("proto-param-pollution", () => {
     expect(ids(ex({ url: "https://shop.test/?id=1&id=2" }))).toContain(
@@ -87,7 +91,10 @@ describe("§17 HTTP methods & protocol structure", () => {
       ids(
         ex({
           status: 302,
-          reqHeaders: { host: ["shop.test"], "x-forwarded-host": ["evil.test"] },
+          reqHeaders: {
+            host: ["shop.test"],
+            "x-forwarded-host": ["evil.test"],
+          },
           resHeaders: { location: ["https://evil.test/login"] },
         }),
       ),
@@ -98,7 +105,11 @@ describe("§17 HTTP methods & protocol structure", () => {
   });
   it("method-verbose-allow", () => {
     expect(
-      ids(ex({ resHeaders: { allow: ["GET, POST, PUT, DELETE, PATCH, OPTIONS"] } })),
+      ids(
+        ex({
+          resHeaders: { allow: ["GET, POST, PUT, DELETE, PATCH, OPTIONS"] },
+        }),
+      ),
     ).toContain("method-verbose-allow");
     expect(ids(ex({ resHeaders: { allow: ["GET, POST"] } }))).not.toContain(
       "method-verbose-allow",
@@ -235,9 +246,9 @@ describe("§24b protocols / content types", () => {
     ).not.toContain("proto-grpc");
   });
   it("proto-odata", () => {
-    expect(
-      ids(ex({ resHeaders: { "odata-version": ["4.0"] } })),
-    ).toContain("proto-odata");
+    expect(ids(ex({ resHeaders: { "odata-version": ["4.0"] } }))).toContain(
+      "proto-odata",
+    );
     expect(
       ids(
         ex({

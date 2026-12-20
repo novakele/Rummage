@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { observe, type RawExchange, scan } from "../src";
 import { fingerprintChecks } from "../src/checks/fingerprint";
-import { observe, scan, type RawExchange } from "../src";
 
 function ex(p: Partial<RawExchange>): RawExchange {
   return {
@@ -50,7 +50,12 @@ describe("tech-fingerprint-substrate (§16/184)", () => {
   });
   it("stays silent on a bare JSON response", () => {
     expect(
-      ids(ex({ resHeaders: { "Content-Type": ["application/json"] }, resBody: "{}" })),
+      ids(
+        ex({
+          resHeaders: { "Content-Type": ["application/json"] },
+          resBody: "{}",
+        }),
+      ),
     ).not.toContain("tech-fingerprint-substrate");
   });
 });
@@ -92,7 +97,9 @@ describe("tech-eol-component (§16/187)", () => {
     ).toContain("tech-eol-component");
   });
   it("flags EOL AngularJS 1.x from a banner", () => {
-    expect(ids(ex(html("// angular.js v1.8.2")))).toContain("tech-eol-component");
+    expect(ids(ex(html("// angular.js v1.8.2")))).toContain(
+      "tech-eol-component",
+    );
   });
   it("does not flag a supported PHP 8 branch", () => {
     expect(

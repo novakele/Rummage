@@ -59,7 +59,9 @@ describe("observe", () => {
 
 describe("header checks", () => {
   it("flags missing CSP + nosniff + clickjacking + HSTS on a bare html 200", () => {
-    const got = ids(ex({ resHeaders: { "Content-Type": ["text/html"] }, resBody: "<html>" }));
+    const got = ids(
+      ex({ resHeaders: { "Content-Type": ["text/html"] }, resBody: "<html>" }),
+    );
     expect(got).toContain("csp-missing");
     expect(got).toContain("xcto-missing");
     expect(got).toContain("clickjacking-missing");
@@ -71,7 +73,9 @@ describe("header checks", () => {
       ex({
         resHeaders: {
           "Content-Type": ["text/html"],
-          "Content-Security-Policy": ["default-src 'self'; frame-ancestors 'none'"],
+          "Content-Security-Policy": [
+            "default-src 'self'; frame-ancestors 'none'",
+          ],
           "X-Content-Type-Options": ["nosniff"],
           "Strict-Transport-Security": ["max-age=63072000; includeSubDomains"],
           "X-Frame-Options": ["DENY"],
@@ -89,10 +93,28 @@ describe("header checks", () => {
 
   it("detects unsafe-inline without a nonce, but not with one", () => {
     expect(
-      ids(ex({ resHeaders: { "Content-Type": ["text/html"], "Content-Security-Policy": ["script-src 'self' 'unsafe-inline'"] }, resBody: "<html>" })),
+      ids(
+        ex({
+          resHeaders: {
+            "Content-Type": ["text/html"],
+            "Content-Security-Policy": ["script-src 'self' 'unsafe-inline'"],
+          },
+          resBody: "<html>",
+        }),
+      ),
     ).toContain("csp-unsafe-inline");
     expect(
-      ids(ex({ resHeaders: { "Content-Type": ["text/html"], "Content-Security-Policy": ["script-src 'self' 'unsafe-inline' 'nonce-abc'"] }, resBody: "<html>" })),
+      ids(
+        ex({
+          resHeaders: {
+            "Content-Type": ["text/html"],
+            "Content-Security-Policy": [
+              "script-src 'self' 'unsafe-inline' 'nonce-abc'",
+            ],
+          },
+          resBody: "<html>",
+        }),
+      ),
     ).not.toContain("csp-unsafe-inline");
   });
 });
@@ -104,14 +126,20 @@ describe("registry", () => {
   });
   it("defaultEnabled is confirmed-only", () => {
     const en = defaultEnabled();
-    for (const c of ALL_CHECKS) expect(en.has(c.id)).toBe(c.tier === "confirmed");
+    for (const c of ALL_CHECKS)
+      expect(en.has(c.id)).toBe(c.tier === "confirmed");
   });
 });
 
 describe("render", () => {
   it("builds dedupeKey + a severity-free description", () => {
     const f = scan(
-      observe(ex({ resHeaders: { "Content-Type": ["text/html"] }, resBody: "<html>" })),
+      observe(
+        ex({
+          resHeaders: { "Content-Type": ["text/html"] },
+          resBody: "<html>",
+        }),
+      ),
       ALL_CHECKS,
     ).find((x) => x.checkId === "csp-missing")!;
     expect(dedupeKey(f, "shop.test")).toBe("csp-missing:shop.test:html");

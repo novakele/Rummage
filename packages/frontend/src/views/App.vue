@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CheckInfo } from "backend";
+import type { ActiveProbeInfo, CheckInfo } from "backend";
 import { computed, onMounted, ref } from "vue";
 
 import { useSDK } from "@/plugins/sdk";
@@ -30,8 +30,22 @@ const enabled = ref<Set<string>>(new Set());
 const query = ref("");
 const loaded = ref(false);
 
+const activeProbes = ref<ActiveProbeInfo[]>([]);
+const activeMaster = ref(false);
+const activeIds = ref<Set<string>>(new Set());
+
 interface Stored {
   enabled?: string[];
+  activeMaster?: boolean;
+  activeIds?: string[];
+}
+
+function writeStorage(): void {
+  void sdk.storage.set({
+    enabled: [...enabled.value],
+    activeMaster: activeMaster.value,
+    activeIds: [...activeIds.value],
+  } satisfies Stored);
 }
 
 const filtered = computed(() => {
@@ -52,9 +66,25 @@ const byTier = (tier: Tier): CheckInfo[] =>
 const enabledCount = computed(() => enabled.value.size);
 
 function persist(): void {
-  const ids = [...enabled.value];
-  void sdk.storage.set({ enabled: ids } satisfies Stored);
-  void sdk.backend.setEnabled(ids);
+  writeStorage();
+  void sdk.backend.setEnabled([...enabled.value]);
+}
+
+function persistActive(): void {
+  writeStorage();
+  void sdk.backend.setActiveEnabled(activeMaster.value, [...activeIds.value]);
+}
+
+function toggleActive(id: string): void {
+  if (activeIds.value.has(id)) activeIds.value.delete(id);
+  else activeIds.value.add(id);
+  activeIds.value = new Set(activeIds.value);
+  persistActive();
+}
+
+function setActiveMaster(on: boolean): void {
+  activeMaster.value = on;
+  persistActive();
 }
 
 function toggle(id: string): void {
@@ -95,6 +125,13 @@ onMounted(async () => {
   }
   // Push to backend on every load so the engine matches the UI.
   void sdk.backend.setEnabled([...enabled.value]);
+
+  activeProbes.value = await sdk.backend.listActiveProbes();
+  activeMaster.value = stored?.activeMaster ?? false;
+  activeIds.value = new Set(
+    stored?.activeIds ?? activeProbes.value.map((p) => p.id),
+  );
+  void sdk.backend.setActiveEnabled(activeMaster.value, [...activeIds.value]);
   loaded.value = true;
 });
 </script>
@@ -169,6 +206,57 @@ onMounted(async () => {
             class="text-caption text-fg-subtle"
           >
             No checks in this tier match the filter.
+          </li>
+        </ul>
+      </section>
+
+      <section class="mb-5 rounded border border-line-subtle p-3">
+        <div class="mb-1 flex items-center gap-2">
+          <input
+            id="active-master"
+            type="checkbox"
+            :checked="activeMaster"
+            @change="setActiveMaster(!activeMaster)"
+          />
+          <label for="active-master" class="cursor-pointer font-bold">
+            Active probes — opt-in
+          </label>
+          <span class="text-caption text-fg-subtle"
+            >confirm a finding with one extra request</span
+          >
+        </div>
+        <p class="mb-2 text-caption text-fg-danger">
+          ⚠ When on, Rummage SENDS requests (idempotent GET/HEAD only,
+          header-only, in-scope targets only) to confirm candidates. Leave off
+          for a purely passive, sends-nothing scan. Only use on targets you are
+          authorized to test.
+        </p>
+        <ul
+          class="flex flex-col gap-1"
+          :class="activeMaster ? '' : 'opacity-50'"
+        >
+          <li
+            v-for="p in activeProbes"
+            :key="p.id"
+            class="flex items-center gap-2 rounded border border-line-subtle bg-surface-subtle px-2 py-1"
+          >
+            <input
+              :id="`act-${p.id}`"
+              type="checkbox"
+              :disabled="!activeMaster"
+              :checked="activeIds.has(p.id)"
+              @change="toggleActive(p.id)"
+            />
+            <label :for="`act-${p.id}`" class="flex-1 cursor-pointer">
+              <span class="text-fg-default">{{ p.title }}</span>
+              <span class="ml-2 text-caption text-fg-subtle">{{ p.id }}</span>
+            </label>
+            <span
+              v-for="w in p.cwe"
+              :key="w"
+              class="rounded bg-surface-selected px-1 text-caption text-fg-muted"
+              >{{ w }}</span
+            >
           </li>
         </ul>
       </section>

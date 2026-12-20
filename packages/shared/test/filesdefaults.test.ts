@@ -198,7 +198,9 @@ describe("filesDefaultsChecks", () => {
 
   it("dedupes on the path and keeps evidence short", () => {
     const findings = scan(
-      observe(ex({ url: "https://shop.test/.git/config", resBody: "[core]\n" })),
+      observe(
+        ex({ url: "https://shop.test/.git/config", resBody: "[core]\n" }),
+      ),
       filesDefaultsChecks,
     );
     const git = findings.find((f) => f.checkId === "file-git-exposed")!;

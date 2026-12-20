@@ -28,12 +28,21 @@ Feedback loops. "What else could we add (in scope)?" Follow Caido store rules. S
       each reimplemented from public specs, NEVER from badsecrets (AGPL). Full wallarm jwt-secrets
       corpus to bundle as a data file later.
 - [ ] P2 §7/§8 JWT + framework-cookie crack-and-forge (the flagship)
-- [ ] P3 [?] Candidate + [i] Info checks (default-off) + confidence degree
+- [x] P3 Candidate + Info checks shipped default-off (tier gates); per-finding confidence degree
+      (high/medium/low) in every finding via renderFinding.
+- [x] P2b/ACTIVE Opt-in active probes — pure trigger/build/judge in shared/active.ts (4 safe probes:
+      CORS arbitrary-origin, CORS null-origin, missing-authorization, JWT-sig-not-validated), all
+      idempotent GET/HEAD + header-only. Backend executes them DEFAULT-OFF, scope-checked
+      (sdk.requests.inScope), recursion-guarded (X-Rummage-Probe marker), deduped per endpoint.
+      15 unit tests on the pure logic. SENDING not yet validated against a live Caido — do in P7.
 - [x] P4 EOL enrichment — bundled endoflife.date-style snapshot (data/eol.ts, 12 products) + pure
       lookup (eol.ts: lookupEol/enrichEol, isEol computed vs scan date, modern-Angular≠AngularJS
       guard) wired into §16 fingerprint findings (release/EOL/latest in notes). Dev-time
       scripts/refresh-eol.mjs regenerates from the API. 10 EOL tests; 351 total green.
-- [ ] P5 Frontend config UI (tier/per-check toggles, wordlists, "Scan now"), house style
+- [x] P5 Frontend config UI (house style): tier master-toggles + searchable per-check enable;
+      opt-in Active section with master toggle (default off), per-probe toggles, safety banner;
+      all persisted to sdk.storage and pushed to the backend. (Wordlist editor / "Scan history now"
+      still TODO.)
 - [ ] P6 Adversarial agent passes (missing / edge / FP / improvements) + fix loop
 - [ ] P7 VM/docker validation on dva-docker (real services, regression)
 - [ ] P8 README + GIFs per category (reuse caido-pictures)

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { observe, type RawExchange, scan } from "../src";
 import { clientsideChecks } from "../src/checks/clientside";
-import { observe, scan, type RawExchange } from "../src";
 
 function ex(p: Partial<RawExchange>): RawExchange {
   return {
@@ -35,7 +35,11 @@ describe("ids are unique and kebab-prefixed", () => {
 describe("§24 client-side", () => {
   it("client-cdn-script-no-sri", () => {
     expect(
-      ids(ex({ resBody: '<script src="https://cdn.jsdelivr.net/lib.js"></script>' })),
+      ids(
+        ex({
+          resBody: '<script src="https://cdn.jsdelivr.net/lib.js"></script>',
+        }),
+      ),
     ).toContain("client-cdn-script-no-sri");
     expect(
       ids(ex({ resBody: '<script src="/app.js"></script>' })),
@@ -44,19 +48,31 @@ describe("§24 client-side", () => {
 
   it("client-sri-weak-hash", () => {
     expect(
-      ids(ex({ resBody: '<link href="https://c/x.css" integrity="sha1-abc">' })),
+      ids(
+        ex({ resBody: '<link href="https://c/x.css" integrity="sha1-abc">' }),
+      ),
     ).toContain("client-sri-weak-hash");
     expect(
-      ids(ex({ resBody: '<link href="https://c/x.css" integrity="sha384-abc">' })),
+      ids(
+        ex({ resBody: '<link href="https://c/x.css" integrity="sha384-abc">' }),
+      ),
     ).not.toContain("client-sri-weak-hash");
   });
 
   it("client-malicious-script-host", () => {
     expect(
-      ids(ex({ resBody: '<script src="https://cdn.polyfill.io/v3/p.js"></script>' })),
+      ids(
+        ex({
+          resBody: '<script src="https://cdn.polyfill.io/v3/p.js"></script>',
+        }),
+      ),
     ).toContain("client-malicious-script-host");
     expect(
-      ids(ex({ resBody: '<script src="https://cdn.jsdelivr.net/p.js"></script>' })),
+      ids(
+        ex({
+          resBody: '<script src="https://cdn.jsdelivr.net/p.js"></script>',
+        }),
+      ),
     ).not.toContain("client-malicious-script-host");
   });
 
@@ -65,14 +81,19 @@ describe("§24 client-side", () => {
       ids(ex({ resBody: '<a href="https://x.com" target="_blank">x</a>' })),
     ).toContain("client-target-blank-noopener");
     expect(
-      ids(ex({ resBody: '<a href="https://x.com" target="_blank" rel="noopener">x</a>' })),
+      ids(
+        ex({
+          resBody:
+            '<a href="https://x.com" target="_blank" rel="noopener">x</a>',
+        }),
+      ),
     ).not.toContain("client-target-blank-noopener");
   });
 
   it("client-dom-xss-sink", () => {
-    expect(ids(ex({ resBody: "<script>el.innerHTML = u;</script>" }))).toContain(
-      "client-dom-xss-sink",
-    );
+    expect(
+      ids(ex({ resBody: "<script>el.innerHTML = u;</script>" })),
+    ).toContain("client-dom-xss-sink");
     expect(ids(ex({ resBody: "<p>static</p>" }))).not.toContain(
       "client-dom-xss-sink",
     );
@@ -80,7 +101,11 @@ describe("§24 client-side", () => {
 
   it("client-dom-xss-source-sink", () => {
     expect(
-      ids(ex({ resBody: "<script>var x=location.hash; el.innerHTML=x;</script>" })),
+      ids(
+        ex({
+          resBody: "<script>var x=location.hash; el.innerHTML=x;</script>",
+        }),
+      ),
     ).toContain("client-dom-xss-source-sink");
     expect(
       ids(ex({ resBody: "<script>el.innerHTML='ok';</script>" })),
@@ -89,7 +114,11 @@ describe("§24 client-side", () => {
 
   it("client-dom-open-redirect", () => {
     expect(
-      ids(ex({ resBody: "<script>location.href = location.hash.slice(1);</script>" })),
+      ids(
+        ex({
+          resBody: "<script>location.href = location.hash.slice(1);</script>",
+        }),
+      ),
     ).toContain("client-dom-open-redirect");
     expect(ids(ex({ resBody: "<script>var a=1;</script>" }))).not.toContain(
       "client-dom-open-redirect",
@@ -101,23 +130,37 @@ describe("§24 client-side", () => {
       ids(ex({ resBody: "<script>w.postMessage(data, '*');</script>" })),
     ).toContain("client-postmessage-wildcard");
     expect(
-      ids(ex({ resBody: "<script>w.postMessage(data, 'https://a.com');</script>" })),
+      ids(
+        ex({
+          resBody: "<script>w.postMessage(data, 'https://a.com');</script>",
+        }),
+      ),
     ).not.toContain("client-postmessage-wildcard");
   });
 
   it("client-postmessage-no-origin", () => {
     expect(
-      ids(ex({ resBody: "<script>window.addEventListener('message', function(e){use(e.data);});</script>" })),
+      ids(
+        ex({
+          resBody:
+            "<script>window.addEventListener('message', function(e){use(e.data);});</script>",
+        }),
+      ),
     ).toContain("client-postmessage-no-origin");
     expect(
-      ids(ex({ resBody: "<script>window.addEventListener('message', function(e){if(e.origin==='https://a')use(e.data);});</script>" })),
+      ids(
+        ex({
+          resBody:
+            "<script>window.addEventListener('message', function(e){if(e.origin==='https://a')use(e.data);});</script>",
+        }),
+      ),
     ).not.toContain("client-postmessage-no-origin");
   });
 
   it("client-js-uri-sink", () => {
-    expect(ids(ex({ resBody: '<a href="javascript:alert(1)">x</a>' }))).toContain(
-      "client-js-uri-sink",
-    );
+    expect(
+      ids(ex({ resBody: '<a href="javascript:alert(1)">x</a>' })),
+    ).toContain("client-js-uri-sink");
     expect(ids(ex({ resBody: '<a href="https://a.com">x</a>' }))).not.toContain(
       "client-js-uri-sink",
     );
@@ -134,10 +177,18 @@ describe("§24 client-side", () => {
 
   it("client-storage-token", () => {
     expect(
-      ids(ex({ resBody: "<script>localStorage.setItem('authToken', t);</script>" })),
+      ids(
+        ex({
+          resBody: "<script>localStorage.setItem('authToken', t);</script>",
+        }),
+      ),
     ).toContain("client-storage-token");
     expect(
-      ids(ex({ resBody: "<script>localStorage.setItem('theme', 'dark');</script>" })),
+      ids(
+        ex({
+          resBody: "<script>localStorage.setItem('theme', 'dark');</script>",
+        }),
+      ),
     ).not.toContain("client-storage-token");
   });
 
@@ -159,25 +210,49 @@ describe("§24 client-side", () => {
     ).not.toContain("client-mixed-content");
     // not flagged on a plain-http page (no downgrade)
     expect(
-      ids(ex({ tls: false, url: "http://shop.test/", resBody: '<img src="http://x/a.png">' })),
+      ids(
+        ex({
+          tls: false,
+          url: "http://shop.test/",
+          resBody: '<img src="http://x/a.png">',
+        }),
+      ),
     ).not.toContain("client-mixed-content");
   });
 
   it("client-form-action-http", () => {
     expect(
-      ids(ex({ resBody: '<form action="http://old/login" method="post"></form>' })),
+      ids(
+        ex({
+          resBody: '<form action="http://old/login" method="post"></form>',
+        }),
+      ),
     ).toContain("client-form-action-http");
     expect(
-      ids(ex({ resBody: '<form action="https://ok/login" method="post"></form>' })),
+      ids(
+        ex({
+          resBody: '<form action="https://ok/login" method="post"></form>',
+        }),
+      ),
     ).not.toContain("client-form-action-http");
   });
 
   it("client-sensitive-form-get", () => {
     expect(
-      ids(ex({ resBody: '<form method="get"><input type="password" name="pw"></form>' })),
+      ids(
+        ex({
+          resBody:
+            '<form method="get"><input type="password" name="pw"></form>',
+        }),
+      ),
     ).toContain("client-sensitive-form-get");
     expect(
-      ids(ex({ resBody: '<form method="post"><input type="password" name="pw"></form>' })),
+      ids(
+        ex({
+          resBody:
+            '<form method="post"><input type="password" name="pw"></form>',
+        }),
+      ),
     ).not.toContain("client-sensitive-form-get");
   });
 
@@ -192,7 +267,9 @@ describe("§24 client-side", () => {
 
   it("client-hidden-sensitive-field", () => {
     expect(
-      ids(ex({ resBody: '<input type="hidden" name="api_key" value="abc123">' })),
+      ids(
+        ex({ resBody: '<input type="hidden" name="api_key" value="abc123">' }),
+      ),
     ).toContain("client-hidden-sensitive-field");
     expect(
       ids(ex({ resBody: '<input type="hidden" name="csrf_token" value="x">' })),
@@ -210,10 +287,20 @@ describe("§24 client-side", () => {
 
   it("client-importmap-external", () => {
     expect(
-      ids(ex({ resBody: '<script type="importmap">{"imports":{"lib":"https://cdn.jsdelivr.net/lib.js"}}</script>' })),
+      ids(
+        ex({
+          resBody:
+            '<script type="importmap">{"imports":{"lib":"https://cdn.jsdelivr.net/lib.js"}}</script>',
+        }),
+      ),
     ).toContain("client-importmap-external");
     expect(
-      ids(ex({ resBody: '<script type="importmap">{"imports":{"lib":"/lib.js"}}</script>' })),
+      ids(
+        ex({
+          resBody:
+            '<script type="importmap">{"imports":{"lib":"/lib.js"}}</script>',
+        }),
+      ),
     ).not.toContain("client-importmap-external");
   });
 });
@@ -238,32 +325,72 @@ describe("§24b modern response headers", () => {
 
   it("hdr-obsolete-security-header", () => {
     expect(
-      ids(ex({ resHeaders: { "Content-Type": ["text/html"], "Expect-CT": ["max-age=0"] } })),
+      ids(
+        ex({
+          resHeaders: {
+            "Content-Type": ["text/html"],
+            "Expect-CT": ["max-age=0"],
+          },
+        }),
+      ),
     ).toContain("hdr-obsolete-security-header");
     expect(ids(ex({}))).not.toContain("hdr-obsolete-security-header");
   });
 
   it("hdr-timing-allow-origin-wildcard", () => {
     expect(
-      ids(ex({ resHeaders: { "Content-Type": ["text/html"], "Timing-Allow-Origin": ["*"] } })),
+      ids(
+        ex({
+          resHeaders: {
+            "Content-Type": ["text/html"],
+            "Timing-Allow-Origin": ["*"],
+          },
+        }),
+      ),
     ).toContain("hdr-timing-allow-origin-wildcard");
     expect(
-      ids(ex({ resHeaders: { "Content-Type": ["text/html"], "Timing-Allow-Origin": ["https://a.com"] } })),
+      ids(
+        ex({
+          resHeaders: {
+            "Content-Type": ["text/html"],
+            "Timing-Allow-Origin": ["https://a.com"],
+          },
+        }),
+      ),
     ).not.toContain("hdr-timing-allow-origin-wildcard");
   });
 
   it("hdr-permissions-policy-wildcard", () => {
     expect(
-      ids(ex({ resHeaders: { "Content-Type": ["text/html"], "Permissions-Policy": ["geolocation=*"] } })),
+      ids(
+        ex({
+          resHeaders: {
+            "Content-Type": ["text/html"],
+            "Permissions-Policy": ["geolocation=*"],
+          },
+        }),
+      ),
     ).toContain("hdr-permissions-policy-wildcard");
     expect(
-      ids(ex({ resHeaders: { "Content-Type": ["text/html"], "Permissions-Policy": ["geolocation=(self)"] } })),
+      ids(
+        ex({
+          resHeaders: {
+            "Content-Type": ["text/html"],
+            "Permissions-Policy": ["geolocation=(self)"],
+          },
+        }),
+      ),
     ).not.toContain("hdr-permissions-policy-wildcard");
   });
 
   it("hdr-csp-meta-only", () => {
     expect(
-      ids(ex({ resBody: '<meta http-equiv="Content-Security-Policy" content="default-src self">' })),
+      ids(
+        ex({
+          resBody:
+            '<meta http-equiv="Content-Security-Policy" content="default-src self">',
+        }),
+      ),
     ).toContain("hdr-csp-meta-only");
     expect(
       ids(
@@ -280,19 +407,49 @@ describe("§24b modern response headers", () => {
 
   it("hdr-csp-missing-form-action", () => {
     expect(
-      ids(ex({ resHeaders: { "Content-Type": ["text/html"], "Content-Security-Policy": ["default-src 'self'"] } })),
+      ids(
+        ex({
+          resHeaders: {
+            "Content-Type": ["text/html"],
+            "Content-Security-Policy": ["default-src 'self'"],
+          },
+        }),
+      ),
     ).toContain("hdr-csp-missing-form-action");
     expect(
-      ids(ex({ resHeaders: { "Content-Type": ["text/html"], "Content-Security-Policy": ["default-src 'self'; form-action 'self'"] } })),
+      ids(
+        ex({
+          resHeaders: {
+            "Content-Type": ["text/html"],
+            "Content-Security-Policy": [
+              "default-src 'self'; form-action 'self'",
+            ],
+          },
+        }),
+      ),
     ).not.toContain("hdr-csp-missing-form-action");
   });
 
   it("hdr-csp-missing-trusted-types", () => {
     expect(
-      ids(ex({ resHeaders: { "Content-Type": ["text/html"], "Content-Security-Policy": ["default-src 'self'"] } })),
+      ids(
+        ex({
+          resHeaders: {
+            "Content-Type": ["text/html"],
+            "Content-Security-Policy": ["default-src 'self'"],
+          },
+        }),
+      ),
     ).toContain("hdr-csp-missing-trusted-types");
     expect(
-      ids(ex({ resHeaders: { "Content-Type": ["text/html"], "Content-Security-Policy": ["require-trusted-types-for 'script'"] } })),
+      ids(
+        ex({
+          resHeaders: {
+            "Content-Type": ["text/html"],
+            "Content-Security-Policy": ["require-trusted-types-for 'script'"],
+          },
+        }),
+      ),
     ).not.toContain("hdr-csp-missing-trusted-types");
   });
 
@@ -300,27 +457,43 @@ describe("§24b modern response headers", () => {
     expect(ids(ex({ url: "https://shop.test/logout", status: 200 }))).toContain(
       "hdr-clear-site-data-logout",
     );
-    expect(ids(ex({ url: "https://shop.test/account", status: 200 }))).not.toContain(
-      "hdr-clear-site-data-logout",
-    );
+    expect(
+      ids(ex({ url: "https://shop.test/account", status: 200 })),
+    ).not.toContain("hdr-clear-site-data-logout");
   });
 
   it("hdr-server-timing-leak", () => {
     expect(
-      ids(ex({ resHeaders: { "Content-Type": ["text/html"], "Server-Timing": ["db;dur=53"] } })),
+      ids(
+        ex({
+          resHeaders: {
+            "Content-Type": ["text/html"],
+            "Server-Timing": ["db;dur=53"],
+          },
+        }),
+      ),
     ).toContain("hdr-server-timing-leak");
     expect(ids(ex({}))).not.toContain("hdr-server-timing-leak");
   });
 
   it("hdr-sensitive-cacheable", () => {
     expect(
-      ids(ex({ reqHeaders: { Authorization: ["Bearer x"] }, resHeaders: JSON_CT, resBody: '{"a":1}' })),
+      ids(
+        ex({
+          reqHeaders: { Authorization: ["Bearer x"] },
+          resHeaders: JSON_CT,
+          resBody: '{"a":1}',
+        }),
+      ),
     ).toContain("hdr-sensitive-cacheable");
     expect(
       ids(
         ex({
           reqHeaders: { Authorization: ["Bearer x"] },
-          resHeaders: { "Content-Type": ["application/json"], "Cache-Control": ["no-store"] },
+          resHeaders: {
+            "Content-Type": ["application/json"],
+            "Cache-Control": ["no-store"],
+          },
           resBody: '{"a":1}',
         }),
       ),
@@ -334,16 +507,36 @@ describe("§24b API security", () => {
       "api-no-rate-limit-headers",
     );
     expect(
-      ids(ex({ resHeaders: { "Content-Type": ["application/json"], "X-RateLimit-Limit": ["100"] }, resBody: '{"a":1}' })),
+      ids(
+        ex({
+          resHeaders: {
+            "Content-Type": ["application/json"],
+            "X-RateLimit-Limit": ["100"],
+          },
+          resBody: '{"a":1}',
+        }),
+      ),
     ).not.toContain("api-no-rate-limit-headers");
   });
 
   it("api-verbose-error", () => {
     expect(
-      ids(ex({ status: 500, resHeaders: JSON_CT, resBody: '{"error":"x","stack":"at main"}' })),
+      ids(
+        ex({
+          status: 500,
+          resHeaders: JSON_CT,
+          resBody: '{"error":"x","stack":"at main"}',
+        }),
+      ),
     ).toContain("api-verbose-error");
     expect(
-      ids(ex({ status: 500, resHeaders: JSON_CT, resBody: '{"error":"not found"}' })),
+      ids(
+        ex({
+          status: 500,
+          resHeaders: JSON_CT,
+          resBody: '{"error":"not found"}',
+        }),
+      ),
     ).not.toContain("api-verbose-error");
   });
 
@@ -358,7 +551,12 @@ describe("§24b API security", () => {
 
   it("api-excessive-data-exposure", () => {
     expect(
-      ids(ex({ resHeaders: JSON_CT, resBody: '{"user":{"id":1,"password_hash":"abc"}}' })),
+      ids(
+        ex({
+          resHeaders: JSON_CT,
+          resBody: '{"user":{"id":1,"password_hash":"abc"}}',
+        }),
+      ),
     ).toContain("api-excessive-data-exposure");
     expect(
       ids(ex({ resHeaders: JSON_CT, resBody: '{"user":{"id":1,"name":"x"}}' })),
@@ -367,19 +565,41 @@ describe("§24b API security", () => {
 
   it("api-unauth-sensitive-shape", () => {
     expect(
-      ids(ex({ resHeaders: JSON_CT, resBody: '{"users":[{"email":"a@b.c"}]}' })),
+      ids(
+        ex({ resHeaders: JSON_CT, resBody: '{"users":[{"email":"a@b.c"}]}' }),
+      ),
     ).toContain("api-unauth-sensitive-shape");
     expect(
-      ids(ex({ reqHeaders: { Cookie: ["sid=1"] }, resHeaders: JSON_CT, resBody: '{"users":[{"email":"a@b.c"}]}' })),
+      ids(
+        ex({
+          reqHeaders: { Cookie: ["sid=1"] },
+          resHeaders: JSON_CT,
+          resBody: '{"users":[{"email":"a@b.c"}]}',
+        }),
+      ),
     ).not.toContain("api-unauth-sensitive-shape");
   });
 
   it("api-bola-id-in-path", () => {
     expect(
-      ids(ex({ url: "https://shop.test/api/orders/12345", reqHeaders: { Cookie: ["sid=1"] }, resHeaders: JSON_CT, resBody: '{"id":12345}' })),
+      ids(
+        ex({
+          url: "https://shop.test/api/orders/12345",
+          reqHeaders: { Cookie: ["sid=1"] },
+          resHeaders: JSON_CT,
+          resBody: '{"id":12345}',
+        }),
+      ),
     ).toContain("api-bola-id-in-path");
     expect(
-      ids(ex({ url: "https://shop.test/api/orders", reqHeaders: { Cookie: ["sid=1"] }, resHeaders: JSON_CT, resBody: "[]" })),
+      ids(
+        ex({
+          url: "https://shop.test/api/orders",
+          reqHeaders: { Cookie: ["sid=1"] },
+          resHeaders: JSON_CT,
+          resBody: "[]",
+        }),
+      ),
     ).not.toContain("api-bola-id-in-path");
   });
 
@@ -394,17 +614,36 @@ describe("§24b API security", () => {
 
   it("api-deprecation-sunset", () => {
     expect(
-      ids(ex({ resHeaders: { "Content-Type": ["text/html"], Sunset: ["Sat, 31 Dec 2025 23:59:59 GMT"] } })),
+      ids(
+        ex({
+          resHeaders: {
+            "Content-Type": ["text/html"],
+            Sunset: ["Sat, 31 Dec 2025 23:59:59 GMT"],
+          },
+        }),
+      ),
     ).toContain("api-deprecation-sunset");
     expect(ids(ex({}))).not.toContain("api-deprecation-sunset");
   });
 
   it("api-wp-user-enum", () => {
     expect(
-      ids(ex({ url: "https://shop.test/wp-json/wp/v2/users", resHeaders: JSON_CT, resBody: '[{"id":1,"slug":"admin"}]' })),
+      ids(
+        ex({
+          url: "https://shop.test/wp-json/wp/v2/users",
+          resHeaders: JSON_CT,
+          resBody: '[{"id":1,"slug":"admin"}]',
+        }),
+      ),
     ).toContain("api-wp-user-enum");
     expect(
-      ids(ex({ url: "https://shop.test/api/products", resHeaders: JSON_CT, resBody: '[{"id":1,"slug":"x"}]' })),
+      ids(
+        ex({
+          url: "https://shop.test/api/products",
+          resHeaders: JSON_CT,
+          resBody: '[{"id":1,"slug":"x"}]',
+        }),
+      ),
     ).not.toContain("api-wp-user-enum");
   });
 });

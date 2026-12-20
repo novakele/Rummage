@@ -1,10 +1,15 @@
 import type { DefineAPI, SDK } from "caido:plugin";
 import {
+  ACTIVE_PROBES,
+  type ActiveProbe,
+  type ActiveResult,
   ALL_CHECKS,
   dedupeKey,
+  defaultActiveEnabled,
   defaultEnabled,
   memoryContext,
   observe,
+  type Observed,
   type RawExchange,
   renderFinding,
   safeError,
@@ -27,6 +32,15 @@ export interface CheckInfo {
 let enabled: Set<string> = defaultEnabled();
 /** Per-session history for the few cross-request checks (capped, in-memory). */
 const history = memoryContext();
+
+/** Active probes: master switch OFF by default — Rummage sends NOTHING until the
+ *  user opts in. When on, only the enabled probe ids run. */
+let activeMaster = false;
+let activeProbes: Set<string> = defaultActiveEnabled();
+/** Endpoints already probed this session (probeId:host:path), so each is hit once. */
+const probed = new Set<string>();
+const PROBE_MARKER = "x-rummage-probe";
+const PROBE_CAP = 10000;
 
 interface ReqLike {
   getHost(): string;
@@ -69,12 +83,8 @@ interface FindingPayload {
   description: string;
 }
 
-/** Pure: observe one exchange and compute the native-finding payloads. */
-function computeFindings(
-  request: ReqLike,
-  response: ResLike,
-): FindingPayload[] {
-  const o = observe(toRaw(request, response));
+/** Pure: run the enabled passive checks over an observed exchange. */
+function computeFindings(o: Observed): FindingPayload[] {
   return scan(o, ALL_CHECKS, { enabled, ctx: history }).map((f) => ({
     title: `Rummage: ${f.title}`,
     dedupe: dedupeKey(f, o.host),
@@ -82,8 +92,33 @@ function computeFindings(
   }));
 }
 
+/** Render an active-probe confirmation as finding markdown (no severity). */
+function renderActive(probe: ActiveProbe, v: ActiveResult): string {
+  const lines = [v.evidence, ""];
+  const meta: string[] = [];
+  if (probe.cwe.length > 0) meta.push(`**CWE:** ${probe.cwe.join(", ")}`);
+  if (probe.owasp !== undefined) meta.push(`**OWASP:** ${probe.owasp}`);
+  if (meta.length > 0) lines.push(meta.join(" · "));
+  lines.push(`**Confidence:** ${v.confidence}`);
+  lines.push(
+    "",
+    "_Confirmed by an opt-in active probe: one extra, scope-checked request._",
+  );
+  for (const n of v.notes ?? []) lines.push("", n);
+  return lines.join("\n");
+}
+
 function setEnabled(_sdk: SDK<API>, ids: string[]): void {
   enabled = new Set(ids);
+}
+
+function setActiveEnabled(
+  _sdk: SDK<API>,
+  master: boolean,
+  ids: string[],
+): void {
+  activeMaster = master;
+  activeProbes = new Set(ids);
 }
 
 function listChecks(_sdk: SDK<API>): CheckInfo[] {
@@ -96,27 +131,54 @@ function listChecks(_sdk: SDK<API>): CheckInfo[] {
   }));
 }
 
+/** Serialisable active-probe metadata for the config UI. */
+export interface ActiveProbeInfo {
+  id: string;
+  title: string;
+  cwe: string[];
+  owasp: string;
+}
+
+function listActiveProbes(_sdk: SDK<API>): ActiveProbeInfo[] {
+  return ACTIVE_PROBES.map((p) => ({
+    id: p.id,
+    title: p.title,
+    cwe: p.cwe,
+    owasp: p.owasp ?? "",
+  }));
+}
+
 export type API = DefineAPI<{
   setEnabled: typeof setEnabled;
+  setActiveEnabled: typeof setActiveEnabled;
   listChecks: typeof listChecks;
+  listActiveProbes: typeof listActiveProbes;
 }>;
 
 export type BackendEvents = Record<string, never>;
 
 export function init(sdk: SDK<API>): void {
   sdk.api.register("setEnabled", setEnabled);
+  sdk.api.register("setActiveEnabled", setActiveEnabled);
   sdk.api.register("listChecks", listChecks);
+  sdk.api.register("listActiveProbes", listActiveProbes);
 
-  // Read-only: observe every proxied response. Sends nothing.
   sdk.events.onInterceptResponse(async (s, request, response) => {
-    let payloads: FindingPayload[];
+    // Never scan or act on our own active probes (recursion guard).
+    const headers = request.getHeaders();
+    for (const name of Object.keys(headers))
+      if (name.toLowerCase() === PROBE_MARKER) return;
+
+    let o: Observed;
     try {
-      payloads = computeFindings(request, response);
+      o = observe(toRaw(request, response));
     } catch (err) {
-      s.console.log(`Rummage: scan error (${safeError(err)})`);
+      s.console.log(`Rummage: observe error (${safeError(err)})`);
       return;
     }
-    for (const p of payloads) {
+
+    // --- Passive: read-only, sends nothing.
+    for (const p of computeFindings(o)) {
       try {
         await s.findings.create({
           title: p.title,
@@ -127,6 +189,37 @@ export function init(sdk: SDK<API>): void {
         });
       } catch {
         // Dedup hit or save race — nothing sensitive to log; skip quietly.
+      }
+    }
+
+    // --- Active: OPT-IN only. Idempotent, header-only, scope-checked probes.
+    if (!activeMaster) return;
+    for (const probe of ACTIVE_PROBES) {
+      if (!activeProbes.has(probe.id) || !probe.applies(o)) continue;
+      const key = `${probe.id}:${o.host}:${o.path}`;
+      if (probed.has(key) || probed.size >= PROBE_CAP) continue;
+      probed.add(key); // mark before sending so we never double-probe
+      try {
+        const spec = request.toSpec();
+        spec.setHeader("X-Rummage-Probe", "1");
+        const mut = probe.build(o);
+        for (const [n, v] of mut.setHeaders ?? []) spec.setHeader(n, v);
+        for (const n of mut.removeHeaders ?? []) spec.removeHeader(n);
+        // Hard gate: never send to a target outside the active Caido scope.
+        if (!s.requests.inScope(spec)) continue;
+        const res = await s.requests.send(spec);
+        const probeObs = observe(toRaw(res.request, res.response));
+        const verdict = probe.judge(probeObs, o);
+        if (verdict === undefined) continue;
+        await s.findings.create({
+          title: `Rummage (active): ${probe.title}`,
+          reporter: "Rummage (active)",
+          request,
+          dedupeKey: key,
+          description: renderActive(probe, verdict),
+        });
+      } catch (err) {
+        s.console.log(`Rummage: active probe error (${safeError(err)})`);
       }
     }
   });

@@ -22,7 +22,9 @@ const hex = (bytes: number[]): string =>
 
 /** Mint an HS256 JWT for tests. */
 function mint(payload: Record<string, unknown>, secret: string): string {
-  const h = base64urlEncode(utf8Bytes(JSON.stringify({ alg: "HS256", typ: "JWT" })));
+  const h = base64urlEncode(
+    utf8Bytes(JSON.stringify({ alg: "HS256", typ: "JWT" })),
+  );
   const p = base64urlEncode(utf8Bytes(JSON.stringify(payload)));
   return `${h}.${p}.${hs256Signature(`${h}.${p}`, secret)}`;
 }
@@ -39,7 +41,10 @@ describe("sha256 / hmac (known vectors)", () => {
     );
   });
   it("HMAC-SHA256 RFC 4231 test case 2", () => {
-    const mac = hmacSha256(utf8Bytes("Jefe"), utf8Bytes("what do ya want for nothing?"));
+    const mac = hmacSha256(
+      utf8Bytes("Jefe"),
+      utf8Bytes("what do ya want for nothing?"),
+    );
     expect(hex(mac)).toBe(
       "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843",
     );
@@ -89,11 +94,15 @@ describe("weak-secret check (end to end)", () => {
     };
   }
   const run = (raw: RawExchange) =>
-    scan(observe(raw), weakSecretChecks).filter((f) => f.checkId === "jwt-signing-secret-recovered");
+    scan(observe(raw), weakSecretChecks).filter(
+      (f) => f.checkId === "jwt-signing-secret-recovered",
+    );
 
   it("fires on a bearer token signed with a weak secret, and surfaces key + forgery", () => {
     const token = mint({ sub: "1", admin: false }, "changeme");
-    const findings = run(ex({ reqHeaders: { Authorization: [`Bearer ${token}`] } }));
+    const findings = run(
+      ex({ reqHeaders: { Authorization: [`Bearer ${token}`] } }),
+    );
     expect(findings).toHaveLength(1);
     expect(findings[0]!.secret).toBe("changeme");
     expect(typeof findings[0]!.forged).toBe("string");
@@ -101,7 +110,9 @@ describe("weak-secret check (end to end)", () => {
 
   it("stays silent on a strong-secret token", () => {
     const token = mint({ sub: "1" }, "f3Q!8xV2_wP9#tL6@rK4^mB1&nZ7$cE0");
-    expect(run(ex({ reqHeaders: { Authorization: [`Bearer ${token}`] } }))).toHaveLength(0);
+    expect(
+      run(ex({ reqHeaders: { Authorization: [`Bearer ${token}`] } })),
+    ).toHaveLength(0);
   });
 
   it("finds a JWT inside a cookie too", () => {
