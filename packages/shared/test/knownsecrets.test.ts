@@ -34,7 +34,11 @@ describe("§16 known-secret leads (badsecrets)", () => {
 
   it("WebResource.axd token in a URL", () => {
     expect(
-      ids(ex({ resBody: '<script src="/WebResource.axd?d=AAAAAAAA..."></script>' })),
+      ids(
+        ex({
+          resBody: '<script src="/WebResource.axd?d=AAAAAAAA..."></script>',
+        }),
+      ),
     ).toContain("known-secret-aspnet-resource");
   });
 
@@ -46,14 +50,16 @@ describe("§16 known-secret leads (badsecrets)", () => {
 
   it("Shiro rememberMe cookie (Set-Cookie)", () => {
     expect(
-      ids(ex({ resHeaders: { "Set-Cookie": ["rememberMe=deleteMe; Path=/"] } })),
+      ids(
+        ex({ resHeaders: { "Set-Cookie": ["rememberMe=deleteMe; Path=/"] } }),
+      ),
     ).toContain("known-secret-shiro-rememberme");
   });
 
   it("IBM LTPA cookie (request Cookie)", () => {
-    expect(ids(ex({ reqHeaders: { Cookie: ["LtpaToken2=abc123=="] } }))).toContain(
-      "known-secret-ltpa",
-    );
+    expect(
+      ids(ex({ reqHeaders: { Cookie: ["LtpaToken2=abc123=="] } })),
+    ).toContain("known-secret-ltpa");
   });
 
   it("PeopleSoft PS_TOKEN cookie", () => {
@@ -64,13 +70,22 @@ describe("§16 known-secret leads (badsecrets)", () => {
 
   it("Laravel encrypted cookie (eyJpdi prefix)", () => {
     expect(
-      ids(ex({ resHeaders: { "Set-Cookie": ["laravel_session=eyJpdiI6ImFiYyJ9"] } })),
+      ids(
+        ex({
+          resHeaders: { "Set-Cookie": ["laravel_session=eyJpdiI6ImFiYyJ9"] },
+        }),
+      ),
     ).toContain("known-secret-laravel-cookie");
   });
 
   it("Symfony _fragment signed URL in the body", () => {
     expect(
-      ids(ex({ resBody: '<a href="https://shop.test/_fragment?_path=x&_hash=AbCdEfGhIjKlMnOpQrStUv0123">x</a>' })),
+      ids(
+        ex({
+          resBody:
+            '<a href="https://shop.test/_fragment?_path=x&_hash=AbCdEfGhIjKlMnOpQrStUv0123">x</a>',
+        }),
+      ),
     ).toContain("known-secret-symfony-fragment");
   });
 

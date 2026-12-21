@@ -4,11 +4,21 @@ import {
   ALL_CHECKS,
   dedupeKey,
   defaultEnabled,
+  memoryContext,
   observe,
   type RawExchange,
   renderFinding,
   scan,
 } from "../src";
+
+describe("memoryContext", () => {
+  it("caps the counts map, evicting oldest keys", () => {
+    const ctx = memoryContext(3);
+    for (const k of ["a", "b", "c", "d"]) ctx.remember(k);
+    expect(ctx.seen("a")).toBe(0); // evicted
+    expect(ctx.seen("d")).toBe(1); // kept
+  });
+});
 
 function ex(partial: Partial<RawExchange>): RawExchange {
   return {

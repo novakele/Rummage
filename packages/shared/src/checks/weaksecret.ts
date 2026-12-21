@@ -8,7 +8,7 @@
  * whole point of the check is to hand them a working forgery).
  */
 import { crackJwtHs, forgeJwtHs, isCrackableJwt, parseJwt } from "../crack";
-import { EXTRA_JWT_SECRETS, WEAK_JWT_SECRETS } from "../data/weak-secrets";
+import { WEAK_JWT_SECRETS } from "../data/weak-secrets";
 import { defineCheck } from "../define";
 import { hashValue } from "../helpers";
 import type { Check, Observed } from "../types";
@@ -53,10 +53,7 @@ export const weakSecretChecks: Check[] = [
       run: ({ o, emit }) => {
         for (const token of collectJwts(o)) {
           if (!isCrackableJwt(token)) continue;
-          const secret = crackJwtHs(token, [
-            ...WEAK_JWT_SECRETS,
-            ...EXTRA_JWT_SECRETS,
-          ]);
+          const secret = crackJwtHs(token, WEAK_JWT_SECRETS);
           if (secret === undefined) continue;
           const alg = parseJwt(token)?.alg ?? "HMAC";
           const forged = forgeJwtHs(token, secret);

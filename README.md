@@ -15,7 +15,7 @@ run a stack of plugins. Rummage is the one-stop shop.
 
 ## Why people ask "how did Burp never do it this way?"
 
-- **299 checks, one plugin, native findings.** Headers, cookies, CORS, caching,
+- **318 checks, one plugin, native findings.** Headers, cookies, CORS, caching,
   transport, JWT, OAuth/OIDC, SAML, secrets, PII, information disclosure, exposed
   files, tech fingerprinting, HTTP methods, serialized blobs, injection
   indicators, GraphQL, JSONP/XSSI, CSRF, client-side sinks, modern security
@@ -23,8 +23,7 @@ run a stack of plugins. Rummage is the one-stop shop.
   by family in the Findings panel (`Rummage: Secrets`, `Rummage: Auth & tokens`…).
 - **It cracks and forges tokens, offline.** Rummage recomputes HMAC signatures
   itself (HS256/384/512) and tests every JWT it sees against ~200 bundled
-  weak/default secrets — plus any target-specific secrets you add in the config
-  UI. When one matches it hands you the **recovered key** and a **ready-to-use
+  weak/default secrets. When one matches it hands you the **recovered key** and a **ready-to-use
   forged token** — right in the finding. No `jwt_tool`, no copy-paste, no leaving
   Caido. (Pure, offline, nothing sent.)
 - **End-of-life answers, not just version guesses.** When Rummage fingerprints a
@@ -100,8 +99,12 @@ active-probe and fingerprint roadmaps.
 
 ![Rummage config page — tiers and per-check toggles](docs/media/config.webp)
 
-Pick exactly what fires: master-toggle a tier, or search and flip individual
-checks. The default is the Confirmed tier only.
+Pick exactly what fires: checks are grouped into collapsible **Passive** and
+**Active** sections, then by family and subcategory, each with an on/off toggle.
+Use the **Confirmed only** / **All** presets, search and flip individual checks,
+or click any check to expand how it's checked and a sample of the finding it
+reports. Collapse state and your selection persist. The default is the Confirmed
+tier only.
 
 ![The opt-in Active probes section, off by default](docs/media/active.webp)
 
@@ -129,7 +132,7 @@ tiers/checks run; findings appear in Caido's **Findings** panel as you browse.
 
 ```sh
 pnpm install
-pnpm test        # 403 unit tests
+pnpm test        # 438 unit tests
 pnpm typecheck
 pnpm lint
 pnpm build       # produces dist/ + plugin_package.zip

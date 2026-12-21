@@ -1,6 +1,7 @@
 import type {
   Check,
   CheckContext,
+  CheckDetail,
   Confidence,
   Finding,
   Observed,
@@ -14,6 +15,7 @@ export interface CheckMeta {
   cwe: string[];
   owasp?: string;
   needsHistory?: boolean;
+  detail?: CheckDetail;
 }
 
 /** What a check's `run` calls to emit a finding; metadata is filled from CheckMeta. */
@@ -59,6 +61,7 @@ export function defineCheck(
     cwe: meta.cwe,
     owasp: meta.owasp,
     needsHistory: meta.needsHistory,
+    detail: meta.detail,
     when: body.when,
     run(o: Observed, ctx: CheckContext): Finding[] {
       const out: Finding[] = [];

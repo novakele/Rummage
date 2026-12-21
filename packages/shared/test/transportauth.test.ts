@@ -41,7 +41,11 @@ describe("§5 transport & cleartext", () => {
     ).not.toContain("transport-mixed-content");
     // <link rel=stylesheet href=http://> IS mixed content.
     expect(
-      ids(ex(htmlRes('<link rel="stylesheet" href="http://cdn.shop.test/a.css">'))),
+      ids(
+        ex(
+          htmlRes('<link rel="stylesheet" href="http://cdn.shop.test/a.css">'),
+        ),
+      ),
     ).toContain("transport-mixed-content");
     // <link rel=canonical href=http://> is metadata, NOT a sub-resource (FP).
     expect(

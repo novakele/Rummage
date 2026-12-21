@@ -7,6 +7,9 @@ import {
   dedupeKey,
   defaultActiveEnabled,
   defaultEnabled,
+  DETAILS,
+  familyOf,
+  familyReporter,
   faviconHash,
   lookupFavicon,
   memoryContext,
@@ -17,7 +20,7 @@ import {
   renderFinding,
   safeError,
   scan,
-  setExtraJwtSecrets,
+  subfamilyOf,
 } from "shared";
 
 /** Cap the body we scan so a huge response can't stall the hook. */
@@ -29,8 +32,20 @@ export interface CheckInfo {
   title: string;
   tier: "confirmed" | "candidate" | "info";
   category: string;
+  /** Second-level grouping within a category (Secrets only); "" when none. */
+  subcategory: string;
   cwe: string[];
   owasp: string;
+  /** Config-UI explainer; "" when the check has no detail yet. */
+  describe: string;
+  how: string;
+  /** Representative finding, exactly as Caido would store it. */
+  reporter: string;
+  findingTitle: string;
+  findingPreview: string;
+  sampleEvidence: string;
+  sampleSecret: string;
+  sampleForged: string;
 }
 
 /** Enabled check ids. Default = Confirmed tier; the frontend pushes overrides. */
@@ -100,56 +115,6 @@ interface FindingPayload {
   reporter: string;
 }
 
-/** checkId prefix → family, so findings group in Caido's native panel by area. */
-const FAMILY: Record<string, string> = {
-  secret: "Secrets",
-  known: "Secrets",
-  jwt: "Auth & tokens",
-  oauth: "Auth & tokens",
-  saml: "Auth & tokens",
-  auth: "Auth & tokens",
-  cookie: "Cookies & sessions",
-  cors: "CORS & caching",
-  cache: "CORS & caching",
-  transport: "Transport & TLS",
-  hsts: "Transport & TLS",
-  hdr: "Security headers",
-  csp: "Security headers",
-  xfo: "Security headers",
-  xcto: "Security headers",
-  referrer: "Security headers",
-  permissions: "Security headers",
-  clickjacking: "Security headers",
-  content: "Security headers",
-  pii: "Info disclosure",
-  disclosure: "Info disclosure",
-  file: "Exposed files & defaults",
-  default: "Exposed files & defaults",
-  inject: "Injection",
-  xss: "Injection",
-  param: "Injection",
-  csrf: "Injection",
-  graphql: "API & methods",
-  jsonp: "API & methods",
-  api: "API & methods",
-  method: "API & methods",
-  serial: "API & methods",
-  proto: "API & methods",
-  client: "Client-side",
-  tech: "Tech stack & EOL",
-};
-
-/** The check's category, e.g. "Secrets"; "Other" when its prefix is unmapped. */
-function familyOf(checkId: string): string {
-  return FAMILY[checkId.split("-", 1)[0] ?? ""] ?? "Other";
-}
-
-/** The grouped reporter for a finding, e.g. "Rummage: Secrets". */
-function familyReporter(checkId: string): string {
-  const family = familyOf(checkId);
-  return family === "Other" ? "Rummage" : `Rummage: ${family}`;
-}
-
 /** Pure: run the enabled passive checks over an observed exchange. */
 function computeFindings(o: Observed): FindingPayload[] {
   return scan(o, ALL_CHECKS, { enabled, ctx: history }).map((f) => ({
@@ -166,8 +131,10 @@ function renderActive(probe: ActiveProbe, v: ActiveResult): string {
   const meta: string[] = [];
   if (probe.cwe.length > 0) meta.push(`**CWE:** ${probe.cwe.join(", ")}`);
   if (probe.owasp !== undefined) meta.push(`**OWASP:** ${probe.owasp}`);
-  if (meta.length > 0) lines.push(meta.join(" · "));
-  lines.push(`**Confidence:** ${v.confidence}`);
+  meta.push(`**Confidence:** ${v.confidence}`);
+  // Same one-per-line + hard-break layout as renderFinding, so passive and
+  // active findings read identically in Caido.
+  meta.forEach((m, i) => lines.push(i < meta.length - 1 ? `${m}  ` : m));
   lines.push(
     "",
     "_Confirmed by an opt-in active probe: one extra, scope-checked request._",
@@ -292,20 +259,44 @@ async function scanHistory(sdk: SDK<API>): Promise<HistoryScanResult> {
   return { scanned, created };
 }
 
-/** User's custom weak-secret list (target-specific) from the config UI. */
-function setUserSecrets(_sdk: SDK<API>, secrets: string[]): void {
-  setExtraJwtSecrets(secrets);
-}
-
 function listChecks(_sdk: SDK<API>): CheckInfo[] {
-  return ALL_CHECKS.map((c) => ({
-    id: c.id,
-    title: c.title,
-    tier: c.tier,
-    category: familyOf(c.id),
-    cwe: c.cwe,
-    owasp: c.owasp ?? "",
-  }));
+  return ALL_CHECKS.map((c) => {
+    const d = c.detail ?? DETAILS[c.id];
+    const confidence =
+      c.tier === "confirmed"
+        ? "high"
+        : c.tier === "candidate"
+          ? "medium"
+          : "low";
+    return {
+      id: c.id,
+      title: c.title,
+      tier: c.tier,
+      category: familyOf(c.id),
+      subcategory: subfamilyOf(c.id) ?? "",
+      cwe: c.cwe,
+      owasp: c.owasp ?? "",
+      describe: d?.describe ?? "",
+      how: d?.how ?? "",
+      reporter: familyReporter(c.id),
+      findingTitle: c.title,
+      findingPreview: renderFinding({
+        checkId: c.id,
+        title: c.title,
+        tier: c.tier,
+        cwe: c.cwe,
+        owasp: c.owasp,
+        confidence,
+        dedupe: "",
+        evidence: d?.evidence,
+        secret: d?.secret,
+        forged: d?.forged,
+      }),
+      sampleEvidence: d?.evidence ?? "",
+      sampleSecret: d?.secret ?? "",
+      sampleForged: d?.forged ?? "",
+    };
+  });
 }
 
 /** Serialisable active-probe metadata for the config UI. */
@@ -334,7 +325,6 @@ export type API = DefineAPI<{
   listChecks: typeof listChecks;
   listActiveProbes: typeof listActiveProbes;
   scanHistory: typeof scanHistory;
-  setUserSecrets: typeof setUserSecrets;
 }>;
 
 export type BackendEvents = Record<string, never>;
@@ -345,7 +335,6 @@ export function init(sdk: SDK<API>): void {
   sdk.api.register("listChecks", listChecks);
   sdk.api.register("listActiveProbes", listActiveProbes);
   sdk.api.register("scanHistory", scanHistory);
-  sdk.api.register("setUserSecrets", setUserSecrets);
 
   sdk.events.onInterceptResponse(async (s, request, response) => {
     // Never scan or act on our own active probes (recursion guard).

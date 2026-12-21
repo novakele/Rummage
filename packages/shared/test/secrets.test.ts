@@ -268,9 +268,9 @@ describe("secrets checks — negatives", () => {
   });
 
   it("the documented AWS example access key is allowlisted", () => {
-    expect(
-      ids(ex({ resBody: `{"k":"AKIAIOSFODNN7EXAMPLE"}` })),
-    ).not.toContain("secret-aws-access-key-id");
+    expect(ids(ex({ resBody: `{"k":"AKIAIOSFODNN7EXAMPLE"}` }))).not.toContain(
+      "secret-aws-access-key-id",
+    );
   });
 
   const placeholders = ex({

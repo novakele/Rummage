@@ -17,7 +17,7 @@ packages/
   shared/     pure, platform-neutral: the engine + every check + decoders. No SDK, no
               network, no Node/DOM globals. Fully unit-tested.
   backend/    thin Caido adapter: feed observed traffic into the engine, persist findings.
-  frontend/   Vue 3 config page: tier toggles, per-check enable, wordlist mgmt, "Scan now".
+  frontend/   Vue 3 config page: presets, per-family/-check enable, detail panels, "Scan now".
 caido.config.ts   id "rummage", version 0.1.0
 ```
 
@@ -123,16 +123,20 @@ the traffic). Never log a token; all surfaced errors go through a `safeError` he
 
 ## 4. Frontend (packages/frontend)
 A single config page — no results UI (results are in Findings):
-- **Tier toggles**: Confirmed (on), Candidate (off), Info (off) — master switches.
-- **Per-check enable/disable**, grouped by family, searchable; shows tier + CWE/OWASP.
-- **Wordlist management**: view/append JWT + framework-key wordlists (bundled defaults shipped).
+- **Presets**: Confirmed-only (the default) and All, plus per-family and
+  per-subcategory on/off toggles. The Candidate/Info tiers default off.
+- **Per-check enable/disable**, grouped into collapsible Passive/Active →
+  family → subcategory sections, searchable; shows tier + CWE/OWASP. Each check
+  expands to a detail panel (how it's checked, what it means, sample finding).
+  Selection and collapse state persist.
 - **"Scan project now"** button: runs the engine over existing project history once (covers the
   file-exposure/infra checks that rarely appear live). Sends nothing.
 
 ## 5. Bundled data (maintenance surface, not checks)
 Ship in `shared` (all redistributable / reimplemented):
-- JWT weak-secret wordlist (wallarm/jwt-secrets) + framework default-key sets (coverage of
-  badsecrets, **reimplemented**).
+- JWT weak-secret wordlist (~200 hand-curated public defaults, MIT-clean — not vendored)
+  + framework default-key *leads* that point the tester at badsecrets (**reimplemented**;
+  no copyleft corpus bundled).
 - gitleaks (MIT) + detect-secrets (Apache) regex corpora → the §11 provider table.
 - retire.js `jsrepository.json` + a server/app version→CVE table (§16) + favicon-hash DB.
 - nuclei `exposed-panels`/`exposures` signatures for the infra-API family (#293).
@@ -149,7 +153,7 @@ against the interface, each wave CI-green:
 2. **§7/§8 crack-and-forge** (JWT + the framework cookies) — the flagship, the only heavy code.
 3. **[?] Candidate + [i] Info** checks (reflection, param-name heuristics, DOM greps, API-Top-10
    tells) behind the default-off toggle.
-4. Frontend config page + "Scan now" + wordlist mgmt.
+4. Frontend config page (presets, per-family/-check toggles, detail panels) + "Scan now".
 
 Each check ships with at least one `shared` unit test (a positive and a negative sample).
 

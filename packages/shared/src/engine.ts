@@ -1,7 +1,8 @@
 import type { Check, CheckContext, Finding, Observed } from "./types";
 
-/** An in-memory history context (per-host counts). Backend keeps one, capped. */
-export function memoryContext(): CheckContext {
+/** An in-memory history context (per-host counts), capped at `cap` keys with
+ *  oldest-first eviction so a long proxying session can't grow it unbounded. */
+export function memoryContext(cap = 5000): CheckContext {
   const counts = new Map<string, number>();
   return {
     seen(key) {
@@ -9,6 +10,10 @@ export function memoryContext(): CheckContext {
     },
     remember(key) {
       counts.set(key, (counts.get(key) ?? 0) + 1);
+      if (counts.size > cap) {
+        const oldest = counts.keys().next().value;
+        if (oldest !== undefined) counts.delete(oldest);
+      }
     },
   };
 }

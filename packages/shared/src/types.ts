@@ -128,6 +128,20 @@ export interface CheckContext {
 }
 
 /** The whole extensibility surface. A typical check is a `when` gate + a `run`. */
+/** Optional explainer for the config UI: what the check finds, how it's
+ *  detected, and a sample finding to preview. Pure docs — never used at scan
+ *  time. */
+export interface CheckDetail {
+  /** What it finds and why it matters (1–3 sentences). */
+  describe: string;
+  /** How Rummage detects it passively (the signal, the source). */
+  how: string;
+  /** Sample values to render a representative finding preview. */
+  evidence?: string;
+  secret?: string;
+  forged?: string;
+}
+
 export interface Check {
   /** Stable kebab-case id; matches a CHECKS.md row. */
   id: string;
@@ -137,6 +151,8 @@ export interface Check {
   owasp?: string;
   /** Needs the history context (cross-request). */
   needsHistory?: boolean;
+  /** Optional config-UI explainer; pure docs. */
+  detail?: CheckDetail;
   /** Cheap gate — skip body work when irrelevant. */
   when?(o: Observed): boolean;
   /** The matcher. Return 0+ findings. Must never throw (engine guards anyway). */
