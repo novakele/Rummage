@@ -28,6 +28,7 @@ export interface CheckInfo {
   id: string;
   title: string;
   tier: "confirmed" | "candidate" | "info";
+  category: string;
   cwe: string[];
   owasp: string;
 }
@@ -102,6 +103,7 @@ interface FindingPayload {
 /** checkId prefix → family, so findings group in Caido's native panel by area. */
 const FAMILY: Record<string, string> = {
   secret: "Secrets",
+  known: "Secrets",
   jwt: "Auth & tokens",
   oauth: "Auth & tokens",
   saml: "Auth & tokens",
@@ -137,16 +139,21 @@ const FAMILY: Record<string, string> = {
   tech: "Tech stack & EOL",
 };
 
+/** The check's category, e.g. "Secrets"; "Other" when its prefix is unmapped. */
+function familyOf(checkId: string): string {
+  return FAMILY[checkId.split("-", 1)[0] ?? ""] ?? "Other";
+}
+
 /** The grouped reporter for a finding, e.g. "Rummage: Secrets". */
 function familyReporter(checkId: string): string {
-  const family = FAMILY[checkId.split("-", 1)[0] ?? ""];
-  return family === undefined ? "Rummage" : `Rummage: ${family}`;
+  const family = familyOf(checkId);
+  return family === "Other" ? "Rummage" : `Rummage: ${family}`;
 }
 
 /** Pure: run the enabled passive checks over an observed exchange. */
 function computeFindings(o: Observed): FindingPayload[] {
   return scan(o, ALL_CHECKS, { enabled, ctx: history }).map((f) => ({
-    title: `Rummage: ${f.title}`,
+    title: f.title,
     dedupe: dedupeKey(f, o.host),
     description: renderFinding(f),
     reporter: familyReporter(f.checkId),
@@ -295,6 +302,7 @@ function listChecks(_sdk: SDK<API>): CheckInfo[] {
     id: c.id,
     title: c.title,
     tier: c.tier,
+    category: familyOf(c.id),
     cwe: c.cwe,
     owasp: c.owasp ?? "",
   }));

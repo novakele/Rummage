@@ -97,20 +97,25 @@ export const infodiscChecks: Check[] = [
     },
     {
       run: ({ o, emit }) => {
-        const hit = (name: string, requireVersion: boolean): void => {
+        const hit = (
+          name: string,
+          label: string,
+          requireVersion: boolean,
+        ): void => {
           const v = o.resHeaders.get(name);
           if (v === undefined || v.trim() === "") return;
           if (requireVersion && !VERSION_RE.test(v)) return;
           emit({
             dedupe: hashValue(`${name}:${v}`),
             confidence: "high",
-            evidence: `\`${name}: ${v}\` discloses product/version.`,
+            title: `${label} header exposes ${v.trim()}`,
+            evidence: `\`${label}: ${v.trim()}\` discloses product/version.`,
           });
         };
-        hit("server", true);
-        hit("x-powered-by", true);
-        hit("x-aspnet-version", false);
-        hit("x-aspnetmvc-version", false);
+        hit("server", "Server", true);
+        hit("x-powered-by", "X-Powered-By", true);
+        hit("x-aspnet-version", "X-AspNet-Version", false);
+        hit("x-aspnetmvc-version", "X-AspNetMvc-Version", false);
       },
     },
   ),
@@ -139,6 +144,7 @@ export const infodiscChecks: Check[] = [
           emit({
             dedupe: name,
             confidence: "medium",
+            title: `Diagnostic header '${name}' exposed`,
             evidence: `Diagnostic header \`${name}\` present on the response.`,
           });
         }
@@ -162,6 +168,7 @@ export const infodiscChecks: Check[] = [
             emit({
               dedupe: hashValue(ip),
               confidence: "medium",
+              title: `Internal IP ${ip} disclosed in '${name}' header`,
               evidence: `Internal IP ${ip} in \`${name}\` header.`,
             });
         }
@@ -171,6 +178,7 @@ export const infodiscChecks: Check[] = [
             emit({
               dedupe: hashValue(ip),
               confidence: "low",
+              title: `Internal IP ${ip} disclosed in response body`,
               evidence: `Internal IP ${ip} in response body.`,
             });
         }
@@ -194,6 +202,7 @@ export const infodiscChecks: Check[] = [
             emit({
               dedupe: hashValue(host),
               confidence: "medium",
+              title: `Internal hostname ${host} disclosed in '${name}' header`,
               evidence: `Internal hostname \`${host}\` in \`${name}\` header.`,
             });
             return;
@@ -205,6 +214,7 @@ export const infodiscChecks: Check[] = [
             emit({
               dedupe: hashValue(host),
               confidence: "low",
+              title: `Internal hostname ${host} disclosed in response body`,
               evidence: `Internal hostname \`${host}\` in response body.`,
             });
         }
@@ -228,6 +238,7 @@ export const infodiscChecks: Check[] = [
           emit({
             dedupe: hashValue(p),
             confidence: "medium",
+            title: `Filesystem path ${p} disclosed in body`,
             evidence: `Server filesystem path \`${p}\` disclosed in body.`,
           });
       },
@@ -251,6 +262,7 @@ export const infodiscChecks: Check[] = [
               dedupe: lang,
               confidence: "high",
               // NOTE: label only — the trace itself is never emitted.
+              title: `${lang} stack trace / debug page exposed`,
               evidence: `${lang} stack trace / debug page in response body.`,
             });
       },
@@ -278,6 +290,7 @@ export const infodiscChecks: Check[] = [
           emit({
             dedupe: "err",
             confidence: "low",
+            title: `HTTP ${o.status} exposes an internal error detail`,
             evidence: `HTTP ${o.status} response exposes an internal error detail.`,
           });
       },
@@ -303,6 +316,7 @@ export const infodiscChecks: Check[] = [
           emit({
             dedupe: "dirlist",
             confidence: "high",
+            title: `Directory listing served at ${o.path}`,
             evidence: "Autoindex directory listing (`Index of /`) served.",
           });
       },
@@ -333,6 +347,7 @@ export const infodiscChecks: Check[] = [
           emit({
             dedupe: "php",
             confidence: "high",
+            title: `Raw PHP source returned at ${o.path}`,
             evidence: "Raw PHP source returned instead of executed.",
           });
         else if (
@@ -344,6 +359,7 @@ export const infodiscChecks: Check[] = [
           emit({
             dedupe: "jsp",
             confidence: "high",
+            title: `Raw JSP/servlet source returned at ${o.path}`,
             evidence: "Raw JSP/servlet source returned instead of executed.",
           });
       },
@@ -378,6 +394,7 @@ export const infodiscChecks: Check[] = [
           emit({
             dedupe: kw,
             confidence: s === undefined ? "low" : "medium",
+            title: `Source comment mentions '${kw}'`,
             evidence: `Source comment mentions \`${kw}\`.`,
           });
         }
@@ -404,6 +421,7 @@ export const infodiscChecks: Check[] = [
           emit({
             dedupe: "comments",
             confidence: "low",
+            title: `${real.length} HTML comment(s) in the response`,
             evidence: `${real.length} HTML comment(s) present in the response.`,
           });
       },
@@ -427,6 +445,7 @@ export const infodiscChecks: Check[] = [
           emit({
             dedupe: hashValue(h),
             confidence: "medium",
+            title: `Password hash (${hashType(h)}) in response body`,
             evidence: `Password hash (${hashType(h)}) present in response body.`,
           });
       },
@@ -477,6 +496,7 @@ export const infodiscChecks: Check[] = [
           emit({
             dedupe: "exif",
             confidence: "low",
+            title: `GPS/EXIF metadata in image at ${o.path}`,
             evidence: "GPS/EXIF metadata present in served image.",
           });
       },
@@ -503,6 +523,7 @@ export const infodiscChecks: Check[] = [
             emit({
               dedupe: "xff",
               confidence: "medium",
+              title: `Spoofable client IP from '${name}' reflected in body`,
               evidence: `Client IP from \`${name}\` reflected into the response body (spoofable).`,
             });
             return;
@@ -536,6 +557,7 @@ export const infodiscChecks: Check[] = [
           emit({
             dedupe: "wsdl",
             confidence: "high",
+            title: `WSDL/SOAP description exposed at ${o.path}`,
             evidence: "WSDL/SOAP service description exposed.",
           });
       },
@@ -565,6 +587,7 @@ export const infodiscChecks: Check[] = [
           emit({
             dedupe: "viewstate",
             confidence: "low",
+            title: `Unencrypted ASP.NET ViewState at ${o.path}`,
             evidence:
               "`__VIEWSTATE` is unencrypted (readable server-side state) and its contents can be decoded. ViewState MAC/tamper-protection can't be confirmed passively.",
           });

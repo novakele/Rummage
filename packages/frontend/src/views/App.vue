@@ -7,23 +7,32 @@ import { useSDK } from "@/plugins/sdk";
 const sdk = useSDK();
 
 type Tier = "confirmed" | "candidate" | "info";
-const TIERS: { id: Tier; label: string; blurb: string }[] = [
-  {
-    id: "confirmed",
-    label: "Confirmed",
-    blurb: "Deterministic, low false-positive. On by default.",
-  },
-  {
-    id: "candidate",
-    label: "Candidate",
-    blurb: "Heuristics — higher false-positive. Default off.",
-  },
-  {
-    id: "info",
-    label: "Info / hygiene",
-    blurb: "Informational or noisy. Default off.",
-  },
+
+// Categories mirror the Findings-panel grouping (backend FAMILY map); this is
+// only their display order. Anything unmapped falls to the end as "Other".
+const CATEGORY_ORDER = [
+  "Secrets",
+  "Auth & tokens",
+  "Cookies & sessions",
+  "Transport & TLS",
+  "Security headers",
+  "CORS & caching",
+  "Info disclosure",
+  "Exposed files & defaults",
+  "Injection",
+  "API & methods",
+  "Client-side",
+  "Tech stack & EOL",
+  "Other",
 ];
+
+// Small, non-dismissive badge per check. Confirmed is on by default and needs
+// none; the others are default-off and say why — none of them is "hygiene".
+const TIER_BADGE: Record<Tier, string> = {
+  confirmed: "",
+  candidate: "heuristic",
+  info: "informational",
+};
 
 const checks = ref<CheckInfo[]>([]);
 const enabled = ref<Set<string>>(new Set());
@@ -89,8 +98,19 @@ const filtered = computed(() => {
   );
 });
 
-const byTier = (tier: Tier): CheckInfo[] =>
-  filtered.value.filter((c) => c.tier === tier);
+const byCategory = (cat: string): CheckInfo[] =>
+  filtered.value.filter((c) => c.category === cat);
+
+const categories = computed(() => {
+  const present = new Set(checks.value.map((c) => c.category));
+  const ordered = CATEGORY_ORDER.filter((c) => present.has(c));
+  for (const c of present) if (!ordered.includes(c)) ordered.push(c);
+  return ordered;
+});
+
+const visibleCategories = computed(() =>
+  categories.value.filter((c) => byCategory(c).length > 0),
+);
 
 const enabledCount = computed(() => enabled.value.size);
 
@@ -146,9 +166,9 @@ function toggle(id: string): void {
   persist();
 }
 
-function setTier(tier: Tier, on: boolean): void {
+function setCategory(cat: string, on: boolean): void {
   for (const c of checks.value)
-    if (c.tier === tier) {
+    if (c.category === cat) {
       if (on) enabled.value.add(c.id);
       else enabled.value.delete(c.id);
     }
@@ -156,11 +176,17 @@ function setTier(tier: Tier, on: boolean): void {
   persist();
 }
 
-function tierState(tier: Tier): "all" | "none" | "some" {
-  const ids = checks.value.filter((c) => c.tier === tier);
-  if (ids.length === 0) return "none";
-  const on = ids.filter((c) => enabled.value.has(c.id)).length;
-  return on === 0 ? "none" : on === ids.length ? "all" : "some";
+const catOn = (cat: string): number =>
+  checks.value.filter((c) => c.category === cat && enabled.value.has(c.id))
+    .length;
+const catTotal = (cat: string): number =>
+  checks.value.filter((c) => c.category === cat).length;
+
+function categoryState(cat: string): "all" | "none" | "some" {
+  const total = catTotal(cat);
+  if (total === 0) return "none";
+  const on = catOn(cat);
+  return on === 0 ? "none" : on === total ? "all" : "some";
 }
 
 onMounted(async () => {
@@ -231,25 +257,27 @@ onMounted(async () => {
     />
 
     <div class="flex-1 overflow-auto">
-      <section v-for="tier in TIERS" :key="tier.id" class="mb-5">
+      <section v-for="cat in visibleCategories" :key="cat" class="mb-5">
         <div class="mb-2 flex items-center gap-2">
           <h2 class="text-caption font-bold uppercase text-fg-muted">
-            {{ tier.label }}
+            {{ cat }}
           </h2>
-          <span class="text-caption text-fg-subtle">{{ tier.blurb }}</span>
+          <span class="text-caption text-fg-subtle"
+            >{{ catOn(cat) }}/{{ catTotal(cat) }} on</span
+          >
           <div class="flex-1"></div>
           <button
             type="button"
             class="rounded border border-line-subtle px-2 py-0.5 text-caption text-fg-secondary hover:bg-surface-hover"
-            @click="setTier(tier.id, tierState(tier.id) !== 'all')"
+            @click="setCategory(cat, categoryState(cat) !== 'all')"
           >
-            {{ tierState(tier.id) === "all" ? "Disable all" : "Enable all" }}
+            {{ categoryState(cat) === "all" ? "Disable all" : "Enable all" }}
           </button>
         </div>
 
         <ul class="flex flex-col gap-1">
           <li
-            v-for="c in byTier(tier.id)"
+            v-for="c in byCategory(cat)"
             :key="c.id"
             class="flex items-center gap-2 rounded border border-line-subtle bg-surface-subtle px-2 py-1"
           >
@@ -264,6 +292,16 @@ onMounted(async () => {
               <span class="ml-2 text-caption text-fg-subtle">{{ c.id }}</span>
             </label>
             <span
+              v-if="TIER_BADGE[c.tier] !== ''"
+              class="rounded bg-surface-selected px-1 text-caption text-fg-subtle"
+              :title="
+                c.tier === 'candidate'
+                  ? 'Heuristic — higher false-positive rate; off by default.'
+                  : 'Informational; off by default.'
+              "
+              >{{ TIER_BADGE[c.tier] }}</span
+            >
+            <span
               v-for="w in c.cwe"
               :key="w"
               class="rounded bg-surface-selected px-1 text-caption text-fg-muted"
@@ -273,14 +311,15 @@ onMounted(async () => {
               c.owasp.split(" ")[0]
             }}</span>
           </li>
-          <li
-            v-if="byTier(tier.id).length === 0 && loaded"
-            class="text-caption text-fg-subtle"
-          >
-            No checks in this tier match the filter.
-          </li>
         </ul>
       </section>
+
+      <p
+        v-if="loaded && visibleCategories.length === 0"
+        class="text-caption text-fg-subtle"
+      >
+        No checks match the filter.
+      </p>
 
       <section class="mb-5 rounded border border-line-subtle p-3">
         <div class="mb-1 flex items-center gap-2">

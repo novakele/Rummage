@@ -10,6 +10,7 @@ import { headerChecks } from "./headers";
 import { infodiscChecks } from "./infodisc";
 import { injectionChecks } from "./injection";
 import { jwtChecks } from "./jwt";
+import { knownSecretChecks } from "./knownsecrets";
 import { methodsSerialChecks } from "./methodsserial";
 import { oauthSamlChecks } from "./oauthsaml";
 import { piiChecks } from "./pii";
@@ -38,6 +39,7 @@ export const ALL_CHECKS: readonly Check[] = [
   ...injectionChecks,
   ...graphqlJsonpChecks,
   ...clientsideChecks,
+  ...knownSecretChecks,
 ];
 
 /** Checks enabled by default: the Confirmed tier only (FP safety valve). */

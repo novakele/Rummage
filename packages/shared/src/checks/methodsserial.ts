@@ -96,6 +96,7 @@ export const methodsSerialChecks: Check[] = [
           emit({
             dedupe: `req:${o.method}`,
             confidence: "medium",
+            title: `Dangerous method ${o.method} returned ${o.status}`,
             evidence: `Observed \`${o.method}\` request returned ${o.status}.`,
           });
         const advertised = new Set<string>();
@@ -107,6 +108,7 @@ export const methodsSerialChecks: Check[] = [
           emit({
             dedupe: `adv:${list}`,
             confidence: "low",
+            title: `Response advertises dangerous method(s): ${list}`,
             evidence: `Response advertises dangerous method(s): \`${list}\`.`,
           });
         }
@@ -244,6 +246,7 @@ export const methodsSerialChecks: Check[] = [
             emit({
               dedupe: `hpp:${name}`,
               confidence: "low",
+              title: `Parameter '${name}' appears ${n} times (HTTP parameter pollution)`,
               evidence: `Parameter \`${name}\` appears ${n} times in one request.`,
             });
       },
@@ -269,6 +272,7 @@ export const methodsSerialChecks: Check[] = [
             emit({
               dedupe: `override:${h}`,
               confidence: "medium",
+              title: `Method-override header '${h}' present`,
               evidence: `Method-override header \`${h}: ${v}\`.`,
             });
         }
@@ -284,6 +288,7 @@ export const methodsSerialChecks: Check[] = [
               emit({
                 dedupe: `get:${q.name}=${q.value}`,
                 confidence: "low",
+                title: `GET carries mutating param '${q.name}'`,
                 evidence: `GET request carries a mutating param \`${q.name}=${q.value}\`.`,
               });
       },
@@ -313,6 +318,7 @@ export const methodsSerialChecks: Check[] = [
             emit({
               dedupe: `${h}:${hashValue(v)}`,
               confidence: "medium",
+              title: `'${h}' header reflected into response (Host injection)`,
               evidence: `\`${h}\` value is reflected into the response (Location/body).`,
             });
         }
@@ -660,6 +666,7 @@ export const methodsSerialChecks: Check[] = [
           emit({
             dedupe: "xmlrpc",
             confidence: "medium",
+            title: `XML-RPC endpoint reachable at ${o.path}`,
             evidence:
               "XML-RPC endpoint (`xmlrpc.php` / `<methodCall>` / `X-Pingback`) — SSRF/brute amplification.",
           });

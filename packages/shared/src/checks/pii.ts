@@ -203,6 +203,7 @@ export const piiChecks: Check[] = [
           emit({
             dedupe: hashValue(d),
             confidence: "high",
+            title: `${brand} card number (PAN) exposed`,
             evidence: `${brand} card number (…${d.slice(-4)}) in a response/parameter (Luhn-valid).`,
           });
         }
@@ -285,6 +286,7 @@ export const piiChecks: Check[] = [
           emit({
             dedupe: hashValue(p.value),
             confidence: "medium",
+            title: `US SSN exposed in '${p.name}' field`,
             evidence: `US SSN (…${m[3]!}) in an \`${p.name}\` field.`,
           });
         }
@@ -310,6 +312,7 @@ export const piiChecks: Check[] = [
           emit({
             dedupe: hashValue(d),
             confidence: "medium",
+            title: `Canadian SIN exposed in '${p.name}' field`,
             evidence: `Canadian SIN (…${d.slice(-4)}) in a \`${p.name}\` field (Luhn-valid).`,
           });
         }
@@ -336,6 +339,7 @@ export const piiChecks: Check[] = [
           emit({
             dedupe: hashValue(iban),
             confidence: "high",
+            title: `IBAN bank account exposed (${iban.slice(0, 2)})`,
             evidence: `IBAN (${iban.slice(0, 2)}…${iban.slice(-4)}) in a response/parameter (mod-97 valid).`,
           });
         }
@@ -361,6 +365,7 @@ export const piiChecks: Check[] = [
           emit({
             dedupe: hashValue(d),
             confidence: "medium",
+            title: `US routing (ABA) number in '${p.name}' field`,
             evidence: `US routing number (…${d.slice(-4)}) in a \`${p.name}\` field (ABA checksum valid).`,
           });
         }
@@ -387,6 +392,7 @@ export const piiChecks: Check[] = [
           emit({
             dedupe: hashValue(o.path),
             confidence: "low",
+            title: `${set.size} email addresses in one response`,
             evidence: `${set.size} distinct email addresses in one response (possible bulk/export exposure).`,
           });
       },
@@ -413,6 +419,7 @@ export const piiChecks: Check[] = [
           emit({
             dedupe: hashValue(digits),
             confidence: "low",
+            title: `Phone number in '${p.name}' field`,
             evidence: `Phone number (…${digits.slice(-4)}) in a \`${p.name}\` field.`,
           });
         }
@@ -441,6 +448,7 @@ export const piiChecks: Check[] = [
           emit({
             dedupe: hashValue(v),
             confidence: "medium",
+            title: `Passport / government ID in '${p.name}' field`,
             evidence: `Passport/government ID (…${v.slice(-4)}) in a \`${p.name}\` field.`,
           });
         }
@@ -473,6 +481,7 @@ export const piiChecks: Check[] = [
           emit({
             dedupe: hashValue(v),
             confidence: "medium",
+            title: `Date of birth in '${p.name}' field`,
             evidence: `Date of birth in a \`${p.name}\` field.`,
           });
         }
@@ -503,6 +512,7 @@ export const piiChecks: Check[] = [
           emit({
             dedupe: hashValue(`${p.name}:${v}`),
             confidence: isNpi ? "high" : "medium",
+            title: `${isNpi ? "Provider NPI" : "Health identifier"} in '${p.name}' field`,
             evidence: isNpi
               ? `Provider NPI (…${last4(v)}) in an \`${p.name}\` field (checksum valid).`
               : `Health identifier in a \`${p.name}\` field.`,
@@ -572,6 +582,7 @@ export const piiChecks: Check[] = [
           emit({
             dedupe: hashValue(d),
             confidence: "low",
+            title: `IMEI in '${p.name}' field`,
             evidence: `IMEI (…${d.slice(-4)}) in an \`${p.name}\` field (Luhn-valid).`,
           });
         }
@@ -614,6 +625,7 @@ export const piiChecks: Check[] = [
             emit({
               dedupe: hashValue(cell),
               confidence: "medium",
+              title: `CSV export cell starts with formula character '${c0}'`,
               evidence: `CSV export cell begins with a formula character (\`${c0}\`) — spreadsheet formula injection.`,
             });
             return; // one finding per export is enough
@@ -650,6 +662,7 @@ export const piiChecks: Check[] = [
         emit({
           dedupe: hashValue(fn),
           confidence: "medium",
+          title: `Reflected File Download via '${fn}'`,
           evidence:
             "Attachment with an executable filename reflects request input (Reflected File Download).",
         });
@@ -679,6 +692,7 @@ export const piiChecks: Check[] = [
           emit({
             dedupe: hashValue(q.value),
             confidence: "medium",
+            title: `One-time token in URL parameter '${q.name}'`,
             evidence: `One-time/magic-link token in URL (\`${q.name}\`) — leaks via logs/history/Referer.`,
           });
         }
@@ -725,6 +739,7 @@ export const piiChecks: Check[] = [
           emit({
             dedupe: hashValue(v),
             confidence: "high",
+            title: `'${name}' header sent over plain HTTP`,
             evidence: `\`${name}\` sent over plain HTTP (credential in cleartext).`,
           });
         }
@@ -763,6 +778,7 @@ export const piiChecks: Check[] = [
           emit({
             dedupe: hashValue(p.value),
             confidence: "medium",
+            title: `Tax identifier (EIN/VAT/TIN) in '${p.name}' field`,
             evidence: `Tax identifier (EIN/VAT/TIN, …${last4(p.value)}) in a \`${p.name}\` field.`,
           });
         }
@@ -774,6 +790,7 @@ export const piiChecks: Check[] = [
           emit({
             dedupe: hashValue(`${p.name}:${p.value}`),
             confidence: "medium",
+            title: `Biometric template reference in '${p.name}' field`,
             evidence: `Biometric template reference in a \`${p.name}\` field.`,
           });
         }

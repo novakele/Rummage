@@ -55,26 +55,27 @@ export function renderFinding(f: Finding): string {
     lines.push(f.evidence);
     lines.push("");
   }
-  const meta: string[] = [];
-  if (f.cwe.length > 0) meta.push(`**CWE:** ${f.cwe.join(", ")}`);
-  if (f.owasp !== undefined && f.owasp !== "")
-    meta.push(`**OWASP:** ${f.owasp}`);
-  if (meta.length > 0) lines.push(meta.join(" · "));
   const candidate =
     f.tier === "candidate"
       ? " (candidate — observed in traffic, not verified)"
       : "";
-  lines.push(`**Confidence:** ${f.confidence}${candidate}`);
+  const meta: string[] = [];
+  if (f.cwe.length > 0) meta.push(`**CWE:** ${f.cwe.join(", ")}`);
+  if (f.owasp !== undefined && f.owasp !== "")
+    meta.push(`**OWASP:** ${f.owasp}`);
+  meta.push(`**Confidence:** ${f.confidence}${candidate}`);
+  // One per line, no blank line between: a trailing hard break ("  ") so every
+  // markdown renderer stacks them tightly instead of running them together.
+  meta.forEach((m, i) => {
+    lines.push(i < meta.length - 1 ? `${m}  ` : m);
+  });
+  // Copy-paste artifacts go in fenced blocks so renderers show a clean,
+  // one-click-copy box instead of a wrapped inline blob.
   if (f.secret !== undefined) {
-    lines.push("");
-    lines.push(`Signing key recovered: \`${f.secret}\``);
+    lines.push("", "**Recovered signing key**", "```", f.secret, "```");
   }
   if (f.forged !== undefined) {
-    lines.push("");
-    lines.push("Forged token, ready to replace:");
-    lines.push("```");
-    lines.push(f.forged);
-    lines.push("```");
+    lines.push("", "**Forged token — ready to paste**", "```", f.forged, "```");
   }
   if (f.notes !== undefined) for (const n of f.notes) lines.push("", n);
   return lines.join("\n");

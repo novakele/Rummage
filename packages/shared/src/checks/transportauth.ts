@@ -165,6 +165,7 @@ export const transportAuthChecks: Check[] = [
             emit({
               dedupe: h,
               confidence: "low",
+              title: `Form submits cross-origin to ${h}`,
               evidence: `\`<form>\` submits cross-origin to \`${h}\`.`,
             });
             return;
@@ -280,6 +281,7 @@ export const transportAuthChecks: Check[] = [
           emit({
             dedupe: name,
             confidence: "high",
+            title: `Credential parameter '${name}' in URL query`,
             evidence: `Credential parameter \`${name}\` present in the URL query string (logged/cached/Referer-leaked).`,
           });
       },

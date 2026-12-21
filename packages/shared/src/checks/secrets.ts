@@ -107,6 +107,9 @@ function patCheck(p: Pat): Check {
             emit({
               dedupe: hashValue(value),
               confidence: p.confidence,
+              // Name the provider + where it leaked; titles are plain text, so
+              // strip the evidence backticks.
+              title: `${p.label} found in ${loc.where.replace(/`/g, "'")}`,
               evidence: `${p.label} (${what}) found in ${loc.where}.`,
             });
           }
@@ -648,6 +651,7 @@ const apiKeyInQuery = defineCheck(
         emit({
           dedupe: hashValue(q.value),
           confidence: "medium",
+          title: `Secret-shaped value in query param '${q.name}'`,
           evidence: `Secret-shaped value in query param \`${q.name}\` (logged by proxies, cached, leaked via Referer).`,
         });
       }

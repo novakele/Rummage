@@ -121,6 +121,7 @@ export const cookiesChecks: Check[] = [
             emit({
               dedupe: c.name,
               confidence: "high",
+              title: `Session cookie '${c.name}' set without HttpOnly`,
               evidence: `Session cookie \`${c.name}\` is set without HttpOnly (readable from JavaScript).`,
             });
       },
@@ -144,6 +145,7 @@ export const cookiesChecks: Check[] = [
             emit({
               dedupe: c.name,
               confidence: "high",
+              title: `Session cookie '${c.name}' set without Secure over HTTPS`,
               evidence: `Session cookie \`${c.name}\` is set over HTTPS without the Secure attribute.`,
             });
       },
@@ -165,6 +167,7 @@ export const cookiesChecks: Check[] = [
             emit({
               dedupe: c.name,
               confidence: "medium",
+              title: `Session cookie '${c.name}' set without SameSite`,
               evidence: `Session cookie \`${c.name}\` has no SameSite attribute (browser default varies).`,
             });
       },
@@ -186,6 +189,7 @@ export const cookiesChecks: Check[] = [
             emit({
               dedupe: c.name,
               confidence: "high",
+              title: `Cookie '${c.name}' is SameSite=None without Secure`,
               evidence: `Cookie \`${c.name}\` is SameSite=None without Secure (rejected by modern browsers).`,
             });
       },
@@ -215,6 +219,7 @@ export const cookiesChecks: Check[] = [
             emit({
               dedupe: c.name,
               confidence: "high",
+              title: `Cookie '${c.name}' has invalid SameSite=${v}`,
               evidence: `Cookie \`${c.name}\` has \`SameSite=${v}\` (not Strict/Lax/None; treated as default).`,
             });
         }
@@ -246,12 +251,14 @@ export const cookiesChecks: Check[] = [
               emit({
                 dedupe: c.name,
                 confidence: "high",
+                title: `Cookie '${c.name}' breaks __Host- prefix rules`,
                 evidence: `Cookie \`${c.name}\` uses the __Host- prefix but ${why}; the prefix is not enforced.`,
               });
           } else if (n.startsWith("__secure-") && !c.secure) {
             emit({
               dedupe: c.name,
               confidence: "high",
+              title: `Cookie '${c.name}' breaks __Secure- prefix rules`,
               evidence: `Cookie \`${c.name}\` uses the __Secure- prefix but lacks the Secure attribute; the prefix is not enforced.`,
             });
           }
@@ -282,6 +289,7 @@ export const cookiesChecks: Check[] = [
             emit({
               dedupe: c.name,
               confidence: "medium",
+              title: `Session cookie '${c.name}' scoped to parent domain ${c.domain}`,
               evidence: `Session cookie \`${c.name}\` is scoped to \`Domain=${c.domain}\`, broader than the host that set it.`,
             });
         }
@@ -308,6 +316,7 @@ export const cookiesChecks: Check[] = [
             emit({
               dedupe: "url",
               confidence: ambiguous ? "medium" : "high",
+              title: `Session id '${q.name}' carried in the URL query`,
               evidence: `Session id \`${q.name}\` is carried in the URL query string (logged, cached, Referer-leaked).`,
             });
         }
@@ -315,6 +324,7 @@ export const cookiesChecks: Check[] = [
           emit({
             dedupe: "path",
             confidence: "high",
+            title: "jsessionid carried in the URL path",
             evidence:
               "A `jsessionid` is carried in the URL path (matrix parameter).",
           });
@@ -373,6 +383,7 @@ export const cookiesChecks: Check[] = [
           emit({
             dedupe: c.name,
             confidence: longLived ? "medium" : "low",
+            title: `Session cookie '${c.name}' persists to disk`,
             evidence: maxed
               ? `Session cookie \`${c.name}\` persists to disk (Max-Age=${c.maxAge}s).`
               : `Session cookie \`${c.name}\` persists to disk (has an Expires date).`,
@@ -399,6 +410,7 @@ export const cookiesChecks: Check[] = [
             emit({
               dedupe: c.name,
               confidence: "medium",
+              title: `Cookie '${c.name}' value reflected from request input`,
               evidence: `Cookie \`${c.name}\` value is taken verbatim from a request parameter (cookie-injection candidate).`,
             });
       },
@@ -425,6 +437,7 @@ export const cookiesChecks: Check[] = [
             emit({
               dedupe: c.name,
               confidence: "high",
+              title: `Submitted password stored in cookie '${c.name}'`,
               evidence: `A submitted password value appears inside cookie \`${c.name}\`.`,
             });
         }
@@ -451,6 +464,7 @@ export const cookiesChecks: Check[] = [
           emit({
             dedupe: c.name,
             confidence: "high",
+            title: `BIG-IP cookie '${c.name}' leaks backend ${decoded}`,
             evidence: `BIG-IP cookie \`${c.name}\` decodes to backend ${decoded}${internal ? " (internal/private)" : ""}.`,
           });
         }
@@ -479,6 +493,7 @@ export const cookiesChecks: Check[] = [
             emit({
               dedupe: c.name,
               confidence: "low",
+              title: `Session cookie '${c.name}' not rotated (fixation tell)`,
               evidence: `Session cookie \`${c.name}\` is re-set to the same value the client already held (no rotation).`,
             });
         }
@@ -504,6 +519,7 @@ export const cookiesChecks: Check[] = [
             emit({
               dedupe: c.name,
               confidence: "low",
+              title: `Session cookie '${c.name}' value may be predictable`,
               evidence: `Session cookie \`${c.name}\` has a short or purely numeric value that may be guessable.`,
             });
         }

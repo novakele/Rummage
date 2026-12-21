@@ -372,6 +372,7 @@ export const graphqlJsonpChecks: Check[] = [
             emit({
               dedupe: hashValue(o.path),
               confidence: "high",
+              title: `JSONP endpoint via '${p.name}' at ${o.path}`,
               evidence: `Response wraps data in the reflected \`${p.name}\` parameter (\`fn(…)\`) — classic JSONP, loadable cross-origin.`,
             });
             return;
@@ -401,6 +402,7 @@ export const graphqlJsonpChecks: Check[] = [
             emit({
               dedupe: hashValue(o.path),
               confidence: "medium",
+              title: `JSONP callback '${p.name}' reflected unvalidated (XSS)`,
               evidence: `JSONP \`${p.name}\` value with unsafe characters is reflected into the JS body unvalidated (XSS).`,
             });
         }
@@ -431,6 +433,7 @@ export const graphqlJsonpChecks: Check[] = [
           emit({
             dedupe: hashValue(o.path),
             confidence: "low",
+            title: `Sensitive JSON array lacks anti-XSSI guard at ${o.path}`,
             evidence:
               "Top-level JSON array with sensitive fields and no anti-XSSI prefix (`)]}'`/`while(1)`) — script-includable cross-origin.",
           });
@@ -459,6 +462,7 @@ export const graphqlJsonpChecks: Check[] = [
           emit({
             dedupe: hashValue(o.path),
             confidence: "medium",
+            title: `JSON served as sniffable text/html at ${o.path}`,
             evidence:
               "JSON body served as `text/html` without `nosniff` — browser may sniff it as markup (XSS).",
           });
@@ -498,6 +502,7 @@ export const graphqlJsonpChecks: Check[] = [
         emit({
           dedupe: hashValue(o.method + " " + o.path),
           confidence: "medium",
+          title: `State-changing ${o.method} ${o.path} lacks anti-CSRF defenses`,
           evidence: `State-changing \`${o.method}\` sets a session cookie without SameSite=Strict/Lax and carries no anti-CSRF token (body/header).`,
         });
       },
@@ -519,6 +524,7 @@ export const graphqlJsonpChecks: Check[] = [
           emit({
             dedupe: hit.name.toLowerCase(),
             confidence: "high",
+            title: `Anti-CSRF token '${hit.name}' carried in URL`,
             evidence: `Anti-CSRF token \`${hit.name}\` carried in the URL query — leaks via Referer, logs and history.`,
           });
       },

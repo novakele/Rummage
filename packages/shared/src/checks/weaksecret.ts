@@ -63,6 +63,7 @@ export const weakSecretChecks: Check[] = [
           emit({
             dedupe: hashValue(token),
             confidence: "high",
+            title: `${alg} JWT signed with a weak/known secret (key recovered)`,
             evidence: `${alg} JWT verifies under a bundled weak/default secret — the key is recoverable offline.`,
             secret,
             forged: forged ?? undefined,

@@ -114,6 +114,7 @@ export const corsCacheChecks: Check[] = [
           emit({
             dedupe: "reflected",
             confidence: "high",
+            title: `CORS reflects request Origin ${originHost(originOf(o) ?? "")}`,
             evidence: `\`Access-Control-Allow-Origin\` echoes the request \`Origin\` (${originHost(originOf(o) ?? "")}) verbatim.`,
           });
       },
@@ -221,6 +222,7 @@ export const corsCacheChecks: Check[] = [
           emit({
             dedupe: "subdomain",
             confidence: "low",
+            title: `CORS reflects sibling subdomain ${oh}`,
             evidence: `Reflected origin \`${oh}\` is a sibling subdomain of \`${o.host}\` — subdomain takeover becomes a CORS bypass.`,
           });
       },
@@ -242,6 +244,7 @@ export const corsCacheChecks: Check[] = [
           emit({
             dedupe: "http-origin",
             confidence: "medium",
+            title: `CORS trusts cleartext origin ${acao}`,
             evidence: `\`Access-Control-Allow-Origin: ${acao}\` trusts a cleartext origin from a TLS resource (MITM reads the response).`,
           });
       },
@@ -269,6 +272,7 @@ export const corsCacheChecks: Check[] = [
           emit({
             dedupe: "wildcard",
             confidence: "low",
+            title: `Over-permissive CORS: ${which.join(", ")} set to *`,
             evidence: `\`${which.join("` + `")}: *\` — all methods/headers allowed cross-origin.`,
           });
       },
@@ -292,6 +296,7 @@ export const corsCacheChecks: Check[] = [
           emit({
             dedupe: "wildcard",
             confidence: "high",
+            title: `Wildcard cross-domain policy at ${o.path}`,
             evidence: `\`${o.path}\` allows any domain (\`*\`) — legacy Flash/Silverlight cross-origin read.`,
           });
       },
@@ -338,6 +343,7 @@ export const corsCacheChecks: Check[] = [
         emit({
           dedupe: "wcd",
           confidence: "low",
+          title: `HTML served at static-looking path ${o.path}`,
           evidence: `HTML body served at static-looking path \`${o.path}\` without \`no-store\` — web-cache-deception shape.`,
         });
       },

@@ -33,6 +33,12 @@ describe("§13 information disclosure", () => {
     expect(ids(ex({ resHeaders: { Server: ["nginx"] } }))).not.toContain(
       "disclosure-server-version-banner",
     );
+    // title names the header and the leaked value
+    const banner = scan(
+      observe(ex({ resHeaders: { Server: ["Apache/2.4.49"] } })),
+      infodiscChecks,
+    ).find((f) => f.checkId === "disclosure-server-version-banner");
+    expect(banner?.title).toBe("Server header exposes Apache/2.4.49");
   });
 
   it("#141 diagnostic headers", () => {

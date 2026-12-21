@@ -81,7 +81,12 @@ function errSig(
       when: hasTextBody,
       run: ({ o, emit }) => {
         if (re.test(o.resBody))
-          emit({ dedupe: hashValue(o.path), confidence, evidence });
+          emit({
+            dedupe: hashValue(o.path),
+            confidence,
+            title: `${meta.title} at ${o.path}`,
+            evidence,
+          });
       },
     },
   );
@@ -214,6 +219,7 @@ export const injectionChecks: Check[] = [
           emit({
             dedupe: refHash(p.name, o),
             confidence: "low",
+            title: `Parameter '${p.name}' reflected in response body`,
             evidence: `Parameter \`${p.name}\` value reflected verbatim in the response body (XSS/injection precursor).`,
           });
       },
@@ -237,6 +243,7 @@ export const injectionChecks: Check[] = [
             emit({
               dedupe: refHash(p.name, o),
               confidence: "medium",
+              title: `Parameter '${p.name}' reflected unencoded in ${o.isJs ? "JS" : "HTML"}`,
               evidence: `Parameter \`${p.name}\` reflected with \`<>"'\` unencoded in ${o.isJs ? "JS" : "HTML"} response.`,
             });
         }
@@ -281,6 +288,7 @@ export const injectionChecks: Check[] = [
               emit({
                 dedupe: refHash(p.name + name, o),
                 confidence: crlf ? "medium" : "low",
+                title: `Parameter '${p.name}' reflected into '${name}' response header`,
                 evidence: `Parameter \`${p.name}\` reflected into response header \`${name}\`${crlf ? " with raw CR/LF" : ""}.`,
               });
             }
@@ -317,6 +325,7 @@ export const injectionChecks: Check[] = [
             emit({
               dedupe: refHash(p.name, o),
               confidence: "medium",
+              title: `Parameter '${p.name}' reflected into redirect Location`,
               evidence: `Parameter \`${p.name}\` (external URL) reflected into the \`Location\` header of a ${o.status} redirect.`,
             });
         }
@@ -341,6 +350,7 @@ export const injectionChecks: Check[] = [
             emit({
               dedupe: refHash(p.name, o),
               confidence: "low",
+              title: `Parameter '${p.name}' reflected into Content-Disposition filename`,
               evidence: `Parameter \`${p.name}\` reflected into the \`Content-Disposition\` header.`,
             });
       },
@@ -374,6 +384,7 @@ export const injectionChecks: Check[] = [
             emit({
               dedupe: refHash(p.name, o),
               confidence: "medium",
+              title: `Parameter '${p.name}' expression evaluated to ${product} (SSTI/eval)`,
               evidence: `Parameter \`${p.name}\` expression \`${m[0]}\` evaluated to \`${product}\` in the response (template/eval injection).`,
             });
         }
@@ -482,6 +493,7 @@ export const injectionChecks: Check[] = [
             emit({
               dedupe: refHash(p.name, o),
               confidence: "low",
+              title: `Open-redirect candidate parameter '${p.name}'`,
               evidence: `Redirect-shaped parameter \`${p.name}\` carries a URL value.`,
             });
       },
@@ -503,6 +515,7 @@ export const injectionChecks: Check[] = [
             emit({
               dedupe: refHash(p.name, o),
               confidence: "low",
+              title: `SSRF candidate parameter '${p.name}'`,
               evidence: `Fetch-shaped parameter \`${p.name}\` carries a URL/host value (SSRF surface).`,
             });
       },
@@ -525,6 +538,7 @@ export const injectionChecks: Check[] = [
           emit({
             dedupe: refHash(p.name, o),
             confidence: trav ? "medium" : "low",
+            title: `Path-traversal / LFI candidate parameter '${p.name}'`,
             evidence: trav
               ? `Parameter \`${p.name}\` value contains a path-traversal sequence.`
               : `File-shaped parameter \`${p.name}\` (LFI surface).`,
@@ -549,6 +563,7 @@ export const injectionChecks: Check[] = [
             emit({
               dedupe: refHash(p.name, o),
               confidence: "low",
+              title: `Template-expression marker in parameter '${p.name}'`,
               evidence: `Parameter \`${p.name}\` value contains a template-expression marker (\`{{ }}\`/\`\${ }\`/\`<% %>\`).`,
             });
       },
@@ -571,6 +586,7 @@ export const injectionChecks: Check[] = [
           emit({
             dedupe: refHash(p.name, o),
             confidence: meta ? "medium" : "low",
+            title: `OS-command candidate parameter '${p.name}'`,
             evidence: meta
               ? `Command-shaped parameter \`${p.name}\` value contains a shell metacharacter.`
               : `Command-shaped parameter \`${p.name}\` observed.`,
@@ -601,6 +617,7 @@ export const injectionChecks: Check[] = [
           emit({
             dedupe: refHash(p.name, o),
             confidence: "low",
+            title: `Serialized-blob candidate parameter '${p.name}'`,
             evidence: marked
               ? `Parameter \`${p.name}\` value carries a serialized-object marker.`
               : `Deserialization-shaped parameter \`${p.name}\` carries a base64 blob.`,
@@ -647,6 +664,7 @@ export const injectionChecks: Check[] = [
             emit({
               dedupe: refHash(p.name, o),
               confidence: "low",
+              title: `Mass-assignment candidate field '${p.name}'`,
               evidence: `Client input carries privilege/value field \`${p.name}\` (mass-assignment candidate).`,
             });
             return;
@@ -686,6 +704,7 @@ export const injectionChecks: Check[] = [
             emit({
               dedupe: refHash(p.name, o),
               confidence: "low",
+              title: `Object-id parameter '${p.name}' (IDOR/BOLA candidate)`,
               evidence: `Object-id parameter \`${p.name}\` carries a raw ${guid ? "GUID" : "numeric"} id (IDOR/BOLA candidate).`,
             });
         }
@@ -708,6 +727,7 @@ export const injectionChecks: Check[] = [
             emit({
               dedupe: refHash(p.name, o),
               confidence: "low",
+              title: `Debug/admin toggle parameter '${p.name}'`,
               evidence: `Debug/admin toggle parameter \`${p.name}\` present.`,
             });
       },
@@ -729,6 +749,7 @@ export const injectionChecks: Check[] = [
             emit({
               dedupe: refHash(p.name, o),
               confidence: "medium",
+              title: `Parameter '${p.name}' references a cloud-metadata endpoint`,
               evidence: `Parameter \`${p.name}\` references a cloud-metadata endpoint (SSRF surface).`,
             });
             return;
@@ -764,6 +785,7 @@ export const injectionChecks: Check[] = [
             emit({
               dedupe: refHash(p.name, o),
               confidence: "low",
+              title: `Parameter '${p.name}' targets the object prototype`,
               evidence: `Parameter name \`${p.name}\` targets the object prototype (prototype-pollution shape).`,
             });
             return;

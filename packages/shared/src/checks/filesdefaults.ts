@@ -43,6 +43,8 @@ function fileCheck(
           emit({
             dedupe: o.path,
             confidence: opts.confidence ?? "high",
+            // Name the exposed path — the per-instance value for every file check.
+            title: `${meta.title} at ${o.path}`,
             evidence,
           });
       },

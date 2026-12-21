@@ -150,12 +150,14 @@ export const jwtChecks: Check[] = [
             emit({
               dedupe: hashValue(j.token),
               confidence: "medium",
+              title: `JWT uses alg:${alg(j)}`,
               evidence: `JWT header \`alg:${alg(j)}\` — exploitable only if the server does not reject it.`,
             });
           else if (sigEmpty)
             emit({
               dedupe: hashValue(j.token),
               confidence: "medium",
+              title: `JWT alg:${alg(j)} has an empty signature`,
               evidence: `JWT with \`alg:${alg(j)}\` but an empty signature segment (unsigned).`,
             });
         }
@@ -187,6 +189,7 @@ export const jwtChecks: Check[] = [
             emit({
               dedupe: hashValue(j.token),
               confidence: "low",
+              title: `JWT HMAC alg:${alg(j)} carries an asymmetric key reference`,
               evidence: `HMAC token (\`alg:${alg(j)}\`) carries an asymmetric key reference — RS256→HS256 confusion if the issuer signs asymmetrically.`,
             });
         }
@@ -265,6 +268,7 @@ export const jwtChecks: Check[] = [
             emit({
               dedupe: hashValue(j.token),
               confidence: "low",
+              title: `JWT lifetime ~${Math.round((exp - iat) / 3600)}h (excessive)`,
               evidence: `JWT lifetime is ~${Math.round((exp - iat) / 3600)}h (exp−iat), beyond a short-lived token.`,
             });
         }
@@ -314,6 +318,7 @@ export const jwtChecks: Check[] = [
               dedupe: hashValue(j.token),
               confidence: "medium",
               // NAMES only — the JWT payload is only base64, not encrypted.
+              title: `JWT payload carries sensitive claim(s): ${hits.join(", ")}`,
               evidence: `JWT payload carries sensitive claim(s): \`${hits.join("`, `")}\` (payload is not encrypted).`,
             });
         }
@@ -361,6 +366,7 @@ export const jwtChecks: Check[] = [
             emit({
               dedupe: hashValue(j.token),
               confidence: "medium",
+              title: `JWT header ${which} points at an external key URL`,
               evidence: `JWT header \`${which}\` points at a key URL: \`${url}\` — fetched key material / SSRF surface.`,
             });
           }

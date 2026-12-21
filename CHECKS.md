@@ -505,6 +505,29 @@ Both agents independently confirmed the above is ~95% complete; these are the ge
 |322|Enterprise app surface/fingerprint|?|200|A05|ColdFusion `CFID/CFTOKEN`/cfdebug, Struts `S2-`/OGNL, WebLogic `/console`//`wls-wsat`, AEM `/crx`//`system/console`, SharePoint `MicrosoftSharePointTeamServices`, Citrix/NetScaler `/vpn/`, SAP `/sap/bc/`/`MYSAPSSO2`, Lotus Domino `names.nsf`, DotNetNuke|
 |323|Device/BMC default-admin panels|?|1392|A07|iLO/iDRAC/IPMI/NAS/VoIP/router/printer/camera login fingerprints (enriches #182)|
 
+### 26. Known-secret leads (detect the artifact, refer to badsecrets)
+
+All `info` (default-off). Each passively detects the artifact a framework signs/encrypts with a machine/secret key and points at the matching [badsecrets](https://github.com/blacklanternsecurity/badsecrets) module to confirm the key offline (RCE or auth bypass if known). We do **not** bundle key lists or crack these — badsecrets does, run outside Caido. JWT is omitted (Rummage cracks JWTs natively, §7/§8). Signatures are specific (cookie/param/path name or distinctive prefix), not badsecrets' loose crack-regexes.
+
+| Check | CWE | OWASP | Signal | badsecrets module |
+|--|--|--|--|--|
+|`known-secret-aspnet-viewstate`|321|A02|`__VIEWSTATE`/`__COMPRESSEDVIEWSTATE`/`__VSTATE` field|aspnet_viewstate, aspnet_compressedviewstate|
+|`known-secret-aspnet-resource`|321|A02|`(Web|Script)Resource.axd?d=`|aspnet_resource|
+|`known-secret-telerik-dialog`|321|A02|`Telerik.Web.UI`/`DialogHandler.aspx`/`SerializedParameters`|telerik_encryptionkey, telerik_hashkey|
+|`known-secret-jsf-viewstate`|321|A02|`javax`/`jakarta.faces.ViewState` field|jsf_viewstate|
+|`known-secret-shiro-rememberme`|321|A02|`rememberMe` cookie|shiro_rememberme|
+|`known-secret-ltpa`|321|A02|`LtpaToken`/`LtpaToken2` cookie|ltpa_token|
+|`known-secret-peoplesoft-pstoken`|321|A02|`PS_TOKEN` cookie|peoplesoft_pstoken|
+|`known-secret-nextauth`|321|A02|`next-auth`/`authjs.session-token` cookie or 5-part JWE|nextauth|
+|`known-secret-flask-cookie`|321|A02|`session` cookie, dotted base64url|flask_signedcookies|
+|`known-secret-django-cookie`|321|A02|`sessionid` cookie, `:`-delimited HMAC shape|django_signedcookies|
+|`known-secret-laravel-cookie`|321|A02|cookie value starts `eyJpdi` (`{"iv":`)|laravel_signedcookies|
+|`known-secret-express-cookie`|321|A02|`*.sig` cookie, or `s%3A` value|express_signedcookies_cs/es|
+|`known-secret-rails-cookie`|321|A02|`BAh…--…` Marshal, or `_session` `data--sig`|rails_secretkeybase, rack2_signedcookies|
+|`known-secret-yii2-cookie`|321|A02|cookie value `^[0-9a-f]{64}a%3A`|yii2_signedcookies|
+|`known-secret-symfony-fragment`|321|A02|`/_fragment…_hash=` URL|symfony_signedurl|
+|`known-secret-globalprotect`|321|A02|`/global-protect/` portal|globalprotect (active)|
+
 ---
 
 ## 25. Explicitly OUT — not reliably passive (don't promise these)

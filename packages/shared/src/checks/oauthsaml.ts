@@ -119,6 +119,7 @@ const oauthChecks: Check[] = [
           emit({
             dedupe: o.path,
             confidence: "high",
+            title: `${hit.join(", ")} returned in URL fragment (implicit flow)`,
             evidence: `\`${hit.join("`, `")}\` returned in the URL fragment (implicit flow — exposed to scripts, history, Referer).`,
           });
       },
@@ -142,6 +143,7 @@ const oauthChecks: Check[] = [
           emit({
             dedupe: rt,
             confidence: "medium",
+            title: `OAuth implicit/hybrid flow (response_type=${rt})`,
             evidence: `\`response_type=${rt}\` requests a token in the front channel (implicit/hybrid).`,
           });
       },
@@ -296,6 +298,7 @@ const oauthChecks: Check[] = [
           emit({
             dedupe: o.path,
             confidence: "high",
+            title: `${hit.join(", ")} in OAuth query string`,
             evidence: `\`${hit.join("`, `")}\` in the query string (logged, cached, leaked via Referer).`,
           });
       },
@@ -537,6 +540,7 @@ const samlChecks: Check[] = [
               dedupe: shortHash(s.xml),
               confidence: "medium",
               // Attribute NAMES only.
+              title: `SAML assertion carries sensitive attribute(s): ${names.join(", ")}`,
               evidence: `SAML assertion carries sensitive attribute(s): \`${names.join("`, `")}\` (cleartext XML).`,
             });
         }

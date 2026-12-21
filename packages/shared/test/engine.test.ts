@@ -147,6 +147,10 @@ describe("render", () => {
     expect(md).toContain("**CWE:** CWE-693");
     expect(md).toContain("**Confidence:**");
     expect(md).not.toMatch(/severity/i);
+    // CWE, OWASP and Confidence each on their own line via a trailing hard
+    // break ("  \n"), with no blank line between them.
+    expect(md).toContain("**CWE:** CWE-693  \n**OWASP:**");
+    expect(md).toMatch(/\*\*OWASP:\*\* [^\n]+ {2}\n\*\*Confidence:\*\*/);
   });
 });
 

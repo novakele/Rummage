@@ -96,6 +96,7 @@ export const clientsideChecks: Check[] = [
             emit({
               dedupe: hashValue(urlHost(src) ?? src),
               confidence: "medium",
+              title: `Cross-origin script from ${urlHost(src) ?? src} has no SRI`,
               evidence: `Cross-origin \`<script>\` from \`${urlHost(src) ?? src}\` has no \`integrity\` (SRI).`,
             });
         });
@@ -140,6 +141,7 @@ export const clientsideChecks: Check[] = [
             emit({
               dedupe: h,
               confidence: "high",
+              title: `Script loaded from known-bad host ${h}`,
               evidence: `Script loaded from \`${h}\`, a known-compromised/abandoned supply-chain host.`,
             });
         });
@@ -187,6 +189,7 @@ export const clientsideChecks: Check[] = [
           emit({
             dedupe: "dom-sink",
             confidence: "low",
+            title: `DOM XSS sink in served code (${(m[0] ?? "").trim()})`,
             evidence: `Dangerous DOM sink in served code (e.g. \`${(m[0] ?? "").trim()}\`).`,
           });
       },
@@ -357,6 +360,7 @@ export const clientsideChecks: Check[] = [
             emit({
               dedupe: hashValue(key.toLowerCase()),
               confidence: "low",
+              title: `Token-like value in web storage under key '${key}'`,
               evidence: `Token-like value stored in web storage under key \`${key}\`.`,
             });
             break;
@@ -386,6 +390,7 @@ export const clientsideChecks: Check[] = [
             emit({
               dedupe: hashValue(urlHost(src) ?? src),
               confidence: "low",
+              title: `Cross-origin iframe from ${urlHost(src) ?? src} without sandbox`,
               evidence: `Cross-origin \`<iframe>\` from \`${urlHost(src) ?? src}\` without \`sandbox\`.`,
             });
         });
@@ -446,6 +451,7 @@ export const clientsideChecks: Check[] = [
             emit({
               dedupe: hashValue(name),
               confidence: "low",
+              title: `Hidden form field '${name}' carries a sensitive value`,
               evidence: `Hidden form field \`${name}\` carries a sensitive-looking value.`,
             });
         });
@@ -504,6 +510,7 @@ export const clientsideChecks: Check[] = [
           emit({
             dedupe: hashValue(urlHost(urlMatch[1] ?? "") ?? ""),
             confidence: "low",
+            title: `Import map references cross-origin ${urlHost(urlMatch[1] ?? "") ?? ""}`,
             evidence: `Import map maps a module to cross-origin \`${urlHost(urlMatch[1] ?? "") ?? ""}\` (no SRI possible).`,
           });
       },
@@ -546,6 +553,7 @@ export const clientsideChecks: Check[] = [
           emit({
             dedupe: "expect-ct",
             confidence: "low",
+            title: "Expect-CT header present (obsolete)",
             evidence: "`Expect-CT` is obsolete and ignored by modern browsers.",
           });
         if (
@@ -555,6 +563,7 @@ export const clientsideChecks: Check[] = [
           emit({
             dedupe: "pkp",
             confidence: "low",
+            title: "Public-Key-Pins (HPKP) header present (obsolete)",
             evidence:
               "`Public-Key-Pins` (HPKP) is obsolete and removed from browsers.",
           });
@@ -601,6 +610,7 @@ export const clientsideChecks: Check[] = [
           emit({
             dedupe: hashValue((m[1] ?? "").toLowerCase()),
             confidence: "low",
+            title: `Permissions-Policy grants ${(m[1] ?? "").toLowerCase()} to all origins`,
             evidence: `\`Permissions-Policy\` grants \`${(m[1] ?? "").toLowerCase()}\` to all origins (\`*\`).`,
           });
       },
@@ -800,6 +810,7 @@ export const clientsideChecks: Check[] = [
           emit({
             dedupe: hashValue((m[1] ?? "").toLowerCase()),
             confidence: "low",
+            title: `Request body carries privileged field '${m[1] ?? ""}'`,
             evidence: `Client request body carries a privileged field \`${m[1] ?? ""}\` (mass-assignment surface).`,
           });
       },
@@ -825,12 +836,14 @@ export const clientsideChecks: Check[] = [
           emit({
             dedupe: hashValue((field[1] ?? "").toLowerCase()),
             confidence: "low",
+            title: `JSON response exposes sensitive field '${field[1] ?? ""}'`,
             evidence: `JSON response exposes a sensitive field \`${field[1] ?? ""}\` (excessive data exposure).`,
           });
         else if (hash)
           emit({
             dedupe: "pw-hash",
             confidence: "medium",
+            title: "JSON response contains a bcrypt/argon2 password hash",
             evidence: "JSON response contains a bcrypt/argon2 password hash.",
           });
       },
@@ -860,6 +873,9 @@ export const clientsideChecks: Check[] = [
           emit({
             dedupe: scim ? "scim" : "user-list",
             confidence: "low",
+            title: scim
+              ? "Unauthenticated SCIM identity endpoint served"
+              : "Unauthenticated user/account list with emails exposed",
             evidence: scim
               ? "`application/scim+json` identity endpoint served without auth."
               : "Unauthenticated JSON response returns a list of users/accounts with emails.",
@@ -889,6 +905,8 @@ export const clientsideChecks: Check[] = [
             dedupe: "bola",
             confidence: "low",
             // NOTE: surface only — confirmation needs cross-role diffing (§25).
+            title:
+              "Authenticated API path exposes a direct object id (BOLA surface)",
             evidence: `Authenticated API path exposes a direct object id (\`${m[1] ?? ""}\`) — BOLA surface.`,
           });
       },
@@ -909,6 +927,7 @@ export const clientsideChecks: Check[] = [
           emit({
             dedupe: hashValue((m[1] ?? "").toLowerCase()),
             confidence: "low",
+            title: `API path exposes '${m[1] ?? ""}' version/stage segment`,
             evidence: `API version/stage segment \`${m[1] ?? ""}\` in the path.`,
           });
       },

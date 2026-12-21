@@ -38,6 +38,16 @@ export interface RunArgs {
  * Declare a check. Keeps each check tiny: a `when` gate and a `run(emit)` body;
  * id/title/tier/cwe/owasp are stamped onto every emitted finding automatically.
  */
+/**
+ * Finding titles may embed response-derived values (host, param, field, path).
+ * Those are untrusted and unbounded, so flatten whitespace and cap the length
+ * to keep every title one short, safe line in Caido's finding list.
+ */
+function clampTitle(t: string): string {
+  const flat = t.replace(/\s+/g, " ").trim();
+  return flat.length > 100 ? `${flat.slice(0, 99)}…` : flat;
+}
+
 export function defineCheck(
   meta: CheckMeta,
   body: { when?(o: Observed): boolean; run(a: RunArgs): void },
@@ -55,7 +65,7 @@ export function defineCheck(
       const emit: Emit = (f) =>
         out.push({
           checkId: meta.id,
-          title: f.title ?? meta.title,
+          title: clampTitle(f.title ?? meta.title),
           tier: meta.tier,
           cwe: meta.cwe,
           owasp: meta.owasp,

@@ -154,6 +154,7 @@ export const headerChecks: Check[] = [
           emit({
             dedupe: v,
             confidence: "high",
+            title: `X-Frame-Options: ${v.trim()} is not DENY/SAMEORIGIN`,
             evidence: `\`X-Frame-Options: ${v}\` is not DENY/SAMEORIGIN (ALLOW-FROM is deprecated).`,
           });
       },
@@ -221,6 +222,7 @@ export const headerChecks: Check[] = [
           emit({
             dedupe: v,
             confidence: "high",
+            title: `Weak HSTS — max-age ${age}s is below 1 year`,
             evidence: `Weak HSTS (\`${v}\`): max-age is below the recommended 31536000 (1 year).`,
           });
       },
@@ -269,6 +271,7 @@ export const headerChecks: Check[] = [
           emit({
             dedupe: v,
             confidence: "medium",
+            title: `Referrer-Policy: ${v.trim()} leaks full URLs cross-origin`,
             evidence: `\`Referrer-Policy: ${v}\` leaks full URLs cross-origin.`,
           });
       },
@@ -312,6 +315,7 @@ export const headerChecks: Check[] = [
           emit({
             dedupe: v,
             confidence: "low",
+            title: `X-XSS-Protection: ${v.trim()} enabled (should be 0)`,
             evidence: `\`X-XSS-Protection: ${v}\` — the legacy auditor can enable XS-Leaks; modern guidance is \`0\`.`,
           });
       },
@@ -358,6 +362,7 @@ export const headerChecks: Check[] = [
           emit({
             dedupe: "ctm-json",
             confidence: "medium",
+            title: "Declared application/json but body is HTML",
             evidence:
               "Declared `application/json` but the body begins with markup (`<`). A JSON endpoint returning HTML can be sniffed/rendered as HTML (content-type confusion).",
           });
@@ -378,6 +383,7 @@ export const headerChecks: Check[] = [
           emit({
             dedupe: "ctm-html",
             confidence: "medium",
+            title: `Declared ${o.mime} but body is an HTML document`,
             evidence: `Declared \`${o.mime}\` but the body is an HTML document — browsers may sniff it as HTML (content-type confusion; XSS if \`X-Content-Type-Options: nosniff\` is absent).`,
           });
       },
