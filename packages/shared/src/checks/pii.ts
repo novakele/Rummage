@@ -153,12 +153,30 @@ function last4(v: string): string {
   return d.length >= 4 ? d.slice(-4) : d;
 }
 
-/** Candidate PANs: 13–19 digit runs (single separators allowed) that pass Luhn. */
+/** Card context near a digit run that marks it a likely PAN, not just a long id. */
+const CARD_CONTEXT =
+  /(?:\bcc\b|\bpan\b|card|credit|debit|payment|account[\s_-]?(?:no|num|number))/i;
+
+/**
+ * Candidate PANs: 13–19 digit runs (single space/hyphen separators) that pass
+ * Luhn AND are either written in grouped card format or sit right after card
+ * context. Luhn + a brand prefix alone matches ~1 in 10 of ANY long numeric id
+ * (order ids, snowflakes, big ints), so a bare run with no card context is
+ * dropped — precision over recall for this confirmed-tier check. The boundaries
+ * also exclude letters so a digit run inside an alnum token (e.g. a trace id)
+ * can't match. shortcut: drops bare unformatted PANs with no nearby keyword;
+ * add a separate low-confidence check if recall on those matters.
+ */
 function pans(t: string): string[] {
   const out: string[] = [];
-  for (const m of t.matchAll(/(?<!\d)(?:\d[ -]?){13,19}(?!\d)/g)) {
+  for (const m of t.matchAll(
+    /(?<![A-Za-z0-9])(?:\d[ -]?){12,18}\d(?![A-Za-z0-9])/g,
+  )) {
     const d = m[0].replace(/[ -]/g, "");
-    if (d.length >= 13 && d.length <= 19 && luhn(d)) out.push(d);
+    if (d.length < 13 || d.length > 19 || !luhn(d)) continue;
+    const grouped = /[ -]/.test(m[0]);
+    const before = t.slice(Math.max(0, (m.index ?? 0) - 24), m.index);
+    if (grouped || CARD_CONTEXT.test(before)) out.push(d);
   }
   return out;
 }
@@ -623,7 +641,9 @@ export const piiChecks: Check[] = [
                 !/[\d.]/.test(cell[1]!));
             if (!risky) continue;
             emit({
-              dedupe: hashValue(cell),
+              // Per endpoint: the risky cell content differs between export runs,
+              // so hashing it re-reported the same un-neutralized export.
+              dedupe: hashValue(o.path),
               confidence: "medium",
               title: `CSV export cell starts with formula character '${c0}'`,
               evidence: `CSV export cell begins with a formula character (\`${c0}\`) — spreadsheet formula injection.`,
@@ -660,7 +680,9 @@ export const piiChecks: Check[] = [
         );
         if (!reflected) return;
         emit({
-          dedupe: hashValue(fn),
+          // RFD is an endpoint property; the filename embeds reflected input that
+          // varies per request, so key on the path, not the filename.
+          dedupe: hashValue(o.path),
           confidence: "medium",
           title: `Reflected File Download via '${fn}'`,
           evidence:
@@ -690,7 +712,9 @@ export const piiChecks: Check[] = [
         for (const q of o.query) {
           if (!nameRe.test(q.name) || !tokenLike(q.value)) continue;
           emit({
-            dedupe: hashValue(q.value),
+            // Per param name: the token value is unique every request (reset/verify
+            // links), so value-keying spammed one finding per link issued.
+            dedupe: hashValue(q.name),
             confidence: "medium",
             title: `One-time token in URL parameter '${q.name}'`,
             evidence: `One-time/magic-link token in URL (\`${q.name}\`) — leaks via logs/history/Referer.`,
@@ -704,7 +728,7 @@ export const piiChecks: Check[] = [
           )
         )
           emit({
-            dedupe: hashValue(ref),
+            dedupe: "referer-token",
             confidence: "medium",
             evidence:
               "One-time token carried in the outbound `Referer` header.",
@@ -737,7 +761,9 @@ export const piiChecks: Check[] = [
           const v = o.reqHeaders.get(name);
           if (v === undefined || v === "") continue;
           emit({
-            dedupe: hashValue(v),
+            // Per header name: the token value rotates per session; the issue is
+            // "this header crosses HTTP on this host".
+            dedupe: hashValue(name),
             confidence: "high",
             title: `'${name}' header sent over plain HTTP`,
             evidence: `\`${name}\` sent over plain HTTP (credential in cleartext).`,

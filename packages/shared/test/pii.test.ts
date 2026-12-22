@@ -40,6 +40,23 @@ describe("§12.126 credit card", () => {
       "pii-credit-card",
     );
   });
+  // FP guard: Luhn + a brand prefix alone matches ~1 in 10 of any long numeric
+  // id, so a bare run with no grouping and no card context must NOT fire.
+  it("does NOT fire on a bare Luhn-valid numeric id (no card context)", () => {
+    expect(ids(ex({ resBody: '{"orderId":"4000000000000002"}' }))).not.toContain(
+      "pii-credit-card",
+    );
+  });
+  it("does NOT fire on a PAN-looking run inside an alnum token", () => {
+    expect(ids(ex({ resBody: '{"trace":"ref4111111111111111x"}' }))).not.toContain(
+      "pii-credit-card",
+    );
+  });
+  it("fires on a grouped PAN even without a keyword", () => {
+    expect(ids(ex({ resBody: "pay 4111 1111 1111 1111 now" }))).toContain(
+      "pii-credit-card",
+    );
+  });
 });
 
 describe("§12.127 PAN + CVV", () => {

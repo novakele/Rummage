@@ -266,7 +266,7 @@ const oauthChecks: Check[] = [
             why = `redirect_uri host \`${h}\` ≠ request host \`${o.host}\``;
         }
         if (why !== undefined)
-          emit({ dedupe: shortHash(ru), confidence: "low", evidence: why });
+          emit({ dedupe: o.path, confidence: "low", evidence: why });
       },
     },
   ),
@@ -322,7 +322,7 @@ const oauthChecks: Check[] = [
         const j = parseJwt(idt);
         if (j !== undefined && String(j.header["alg"]).toLowerCase() === "none")
           emit({
-            dedupe: shortHash(idt),
+            dedupe: o.path,
             confidence: "medium",
             evidence:
               "OIDC `id_token` has `alg:none` — forgeable if the RP does not reject it.",
@@ -445,7 +445,7 @@ const samlChecks: Check[] = [
           if (s.xml === undefined) continue;
           if (/Response|Assertion/.test(s.xml) && !/Signature/.test(s.xml))
             emit({
-              dedupe: shortHash(s.xml),
+              dedupe: o.path,
               confidence: "medium",
               evidence:
                 "Decoded SAML XML has no `<ds:Signature>` — assertion may be unsigned/forgeable.",
@@ -471,7 +471,7 @@ const samlChecks: Check[] = [
           const m = /NotOnOrAfter="([^"]+)"/.exec(s.xml);
           if (m === null)
             emit({
-              dedupe: shortHash(s.xml),
+              dedupe: o.path,
               confidence: "low",
               evidence:
                 "SAML assertion has no `NotOnOrAfter` condition (unbounded validity).",
@@ -480,7 +480,7 @@ const samlChecks: Check[] = [
             const ms = Date.parse(m[1] ?? "");
             if (Number.isFinite(ms) && ms < Date.now())
               emit({
-                dedupe: shortHash(s.xml),
+                dedupe: o.path,
                 confidence: "low",
                 evidence: `SAML assertion window has expired (\`NotOnOrAfter="${m[1]}"\`).`,
               });
@@ -537,7 +537,7 @@ const samlChecks: Check[] = [
           }
           if (names.length > 0)
             emit({
-              dedupe: shortHash(s.xml),
+              dedupe: o.path,
               confidence: "medium",
               // Attribute NAMES only.
               title: `SAML assertion carries sensitive attribute(s): ${names.join(", ")}`,
@@ -566,7 +566,7 @@ const samlChecks: Check[] = [
             )
           )
             emit({
-              dedupe: shortHash(s.xml),
+              dedupe: o.path,
               confidence: "high",
               evidence:
                 "SAML `SignatureMethod` uses SHA-1 (collision-weak signature).",
@@ -595,7 +595,7 @@ const samlChecks: Check[] = [
           );
           if (assertions > 1 || nameIdComment)
             emit({
-              dedupe: shortHash(s.xml),
+              dedupe: o.path,
               confidence: "low",
               evidence:
                 assertions > 1

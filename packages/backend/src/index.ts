@@ -52,6 +52,14 @@ export interface CheckInfo {
 let enabled: Set<string> = defaultEnabled();
 /** Per-session history for the few cross-request checks (capped, in-memory). */
 const history = memoryContext();
+/** dedupeKeys we've already created this session. Caido dedupes by key too, but
+ *  its exists-then-insert is async: two exchanges hitting the same issue at once
+ *  both pass the check and both insert. Claiming the key synchronously here, before
+ *  the create await, closes that race (the source of repeat findings per host). */
+const createdFindings = new Set<string>();
+/** Bound the guard set over a long-running session; past this we fall back to
+ *  Caido's own (non-racy-path) dedupe. shortcut: raise if a project is huge. */
+const FINDINGS_CAP = 100000;
 
 /** Active probes: master switch OFF by default — Rummage sends NOTHING until the
  *  user opts in. When on, only the enabled probe ids run. */
@@ -166,6 +174,9 @@ async function createPassive(
 ): Promise<number> {
   let created = 0;
   for (const p of computeFindings(o)) {
+    if (createdFindings.has(p.dedupe)) continue;
+    // Claim before the await so a concurrent exchange can't also create it.
+    if (createdFindings.size < FINDINGS_CAP) createdFindings.add(p.dedupe);
     try {
       await s.findings.create({
         title: p.title,
@@ -228,7 +239,8 @@ export interface HistoryScanResult {
 /**
  * Replay the project's already-captured traffic through the passive engine.
  * Read-only: queries stored requests and creates findings (deduped), never
- * sends. Caps total work so a huge project can't hang the backend.
+ * sends. Honours the active Caido scope (same gate as the live/active paths)
+ * and caps total work so a huge project can't hang the backend.
  *
  * shortcut: caps at 20k exchanges; raise if a project legitimately exceeds it.
  */
@@ -244,6 +256,7 @@ async function scanHistory(sdk: SDK<API>): Promise<HistoryScanResult> {
     const conn = await q.execute();
     for (const item of conn.items) {
       if (item.response === undefined) continue;
+      if (!sdk.requests.inScope(item.request.toSpec())) continue;
       scanned += 1;
       let o: Observed;
       try {

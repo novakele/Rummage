@@ -50,6 +50,16 @@ describe("§7 JWT passive checks", () => {
     expect(ids(ex(auth(jwt(H_HS, P_SUB))))).not.toContain("jwt-alg-none");
   });
 
+  it("dedupe is per-host, not per-token (no spam on rotating JWTs)", () => {
+    const dd = (tok: string): string[] =>
+      scan(observe(ex(auth(tok))), jwtChecks)
+        .filter((f) => f.checkId === "jwt-alg-none")
+        .map((f) => f.dedupe);
+    // Two DIFFERENT alg:none tokens on one host must share one dedupe key.
+    expect(dd(jwt(H_NONE, P_SUB, ""))).toEqual(["alg-none"]);
+    expect(dd(jwt(H_NONE, "eyJzdWIiOiI5OTkifQ", ""))).toEqual(["alg-none"]);
+  });
+
   it("alg-confusion tell (HS* with key reference)", () => {
     expect(ids(ex(auth(jwt(H_KID, P_SUB))))).toContain("jwt-alg-confusion");
     expect(ids(ex(auth(jwt(H_HS, P_SUB))))).not.toContain("jwt-alg-confusion");

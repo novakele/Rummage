@@ -462,7 +462,9 @@ export const cookiesChecks: Check[] = [
           const ip = decoded.split(":")[0] ?? "";
           const internal = RFC1918_RE.test(ip);
           emit({
-            dedupe: c.name,
+            // Key on the decoded backend: the point is enumerating every backend
+            // the LB rotates through; keying on the cookie name hid all but one.
+            dedupe: `${c.name}:${decoded}`,
             confidence: "high",
             title: `BIG-IP cookie '${c.name}' leaks backend ${decoded}`,
             evidence: `BIG-IP cookie \`${c.name}\` decodes to backend ${decoded}${internal ? " (internal/private)" : ""}.`,

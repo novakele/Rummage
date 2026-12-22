@@ -75,6 +75,10 @@ interface Pat {
   scanHeaders?: boolean;
   /** Scan query param values (default true; off for body-only shapes). */
   scanQuery?: boolean;
+  /** Override the dedupe key (default = hash of the matched value). Use for a
+   *  pattern whose matched value rotates per request (e.g. a JWT) so it would
+   *  otherwise spam one finding per request. */
+  dedupe?: (o: Observed, value: string) => string;
 }
 
 function patCheck(p: Pat): Check {
@@ -105,7 +109,7 @@ function patCheck(p: Pat): Check {
                 ? "`" + field + "`"
                 : "`" + p.show + "`";
             emit({
-              dedupe: hashValue(value),
+              dedupe: p.dedupe ? p.dedupe(o, value) : hashValue(value),
               confidence: p.confidence,
               // Name the provider + where it leaked; titles are plain text, so
               // strip the evidence backticks.
@@ -555,6 +559,8 @@ const PATTERNS: Pat[] = [
     show: "eyJ…",
     secretGroup: 0,
     scanQuery: false,
+    // A JWT rotates per login; key on the endpoint, not the token value.
+    dedupe: (o) => o.path,
   },
   // --- §11 row 121: generic api-key assignment in a body (candidate) ---
   {

@@ -728,7 +728,9 @@ export const fingerprintChecks: Check[] = [
         // Apache default inode-size-mtime ETag: three hex groups.
         if (/^(?:W\/)?"[0-9a-f]+-[0-9a-f]+-[0-9a-f]+"$/i.test(etag.trim()))
           emit({
-            dedupe: hashValue(etag),
+            // One FileETag misconfig per host — every static asset has a distinct
+            // inode ETag, so keying on the value would report one dupe per file.
+            dedupe: "inode",
             confidence: "medium",
             evidence: `ETag \`${etag}\` looks like Apache inode-size-mtime (discloses filesystem metadata).`,
           });

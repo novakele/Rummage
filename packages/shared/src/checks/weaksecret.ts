@@ -58,7 +58,9 @@ export const weakSecretChecks: Check[] = [
           const alg = parseJwt(token)?.alg ?? "HMAC";
           const forged = forgeJwtHs(token, secret);
           emit({
-            dedupe: hashValue(token),
+            // The recovered signing KEY is the subject (stable across tokens);
+            // keying on the rotating token would re-report the same key.
+            dedupe: hashValue(secret),
             confidence: "high",
             title: `${alg} JWT signed with a weak/known secret (key recovered)`,
             evidence: `${alg} JWT verifies under a bundled weak/default secret — the key is recoverable offline.`,

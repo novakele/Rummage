@@ -477,7 +477,9 @@ export const clientsideChecks: Check[] = [
             );
           if (hit !== null) {
             emit({
-              dedupe: hashValue(inner),
+              // Per host: the full comment body carries build ids/timestamps that
+              // change every page, so hashing it re-fired the same leak all session.
+              dedupe: "html",
               confidence: "low",
               // Never echo the match — the AKIA arm would leak an AWS key ID.
               evidence:
@@ -902,7 +904,9 @@ export const clientsideChecks: Check[] = [
           );
         if (m !== null)
           emit({
-            dedupe: "bola",
+            // Normalize the id to :id so repeat hits on one endpoint collapse but
+            // distinct id-bearing endpoints stay separate (const hid all but one).
+            dedupe: o.path.replace(m[1] ?? "", ":id"),
             confidence: "low",
             // NOTE: surface only — confirmation needs cross-role diffing (§25).
             title:

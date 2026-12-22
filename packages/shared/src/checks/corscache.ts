@@ -341,7 +341,7 @@ export const corsCacheChecks: Check[] = [
       run: ({ o, emit }) => {
         if (notCacheable(o)) return;
         emit({
-          dedupe: "wcd",
+          dedupe: o.path,
           confidence: "low",
           title: `HTML served at static-looking path ${o.path}`,
           evidence: `HTML body served at static-looking path \`${o.path}\` without \`no-store\` — web-cache-deception shape.`,

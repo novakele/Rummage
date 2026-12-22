@@ -314,7 +314,7 @@ export const infodiscChecks: Check[] = [
           )
         )
           emit({
-            dedupe: "dirlist",
+            dedupe: o.path,
             confidence: "high",
             title: `Directory listing served at ${o.path}`,
             evidence: "Autoindex directory listing (`Index of /`) served.",
@@ -345,7 +345,7 @@ export const infodiscChecks: Check[] = [
           )
         )
           emit({
-            dedupe: "php",
+            dedupe: o.path,
             confidence: "high",
             title: `Raw PHP source returned at ${o.path}`,
             evidence: "Raw PHP source returned instead of executed.",
@@ -357,7 +357,7 @@ export const infodiscChecks: Check[] = [
           )
         )
           emit({
-            dedupe: "jsp",
+            dedupe: o.path,
             confidence: "high",
             title: `Raw JSP/servlet source returned at ${o.path}`,
             evidence: "Raw JSP/servlet source returned instead of executed.",
@@ -494,7 +494,7 @@ export const infodiscChecks: Check[] = [
       run: ({ o, emit }) => {
         if (/GPSLatitude|GPSLongitude|exif:GPS|<exif:|geo:lat/i.test(o.resBody))
           emit({
-            dedupe: "exif",
+            dedupe: o.path,
             confidence: "low",
             title: `GPS/EXIF metadata in image at ${o.path}`,
             evidence: "GPS/EXIF metadata present in served image.",
@@ -555,7 +555,7 @@ export const infodiscChecks: Check[] = [
           );
         if (inUrl || inBody)
           emit({
-            dedupe: "wsdl",
+            dedupe: o.path,
             confidence: "high",
             title: `WSDL/SOAP description exposed at ${o.path}`,
             evidence: "WSDL/SOAP service description exposed.",

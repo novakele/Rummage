@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **Credit-card (PAN) false positives.** Luhn + a brand prefix alone matched ~1
+  in 10 of any long numeric id (order ids, snowflakes, big ints). PAN detection
+  now also requires grouped card formatting or nearby card context, and no
+  longer matches digit runs embedded in alphanumeric tokens.
+- **Duplicate findings on one host.** Checks for server-wide properties keyed
+  their dedupe on a per-request value, so a fresh JWT/SAML message/token per
+  request re-reported the same issue many times. JWT, SAML, OAuth id_token,
+  JWT-in-body and the inode-ETag/HTML-comment checks now key per host or per
+  endpoint. The recovered-secret JWT finding keys on the recovered key.
+- **Findings that were silently collapsed.** BIG-IP backend enumeration,
+  BOLA/IDOR endpoints, web-cache-deception paths and source/dir/WSDL/EXIF
+  disclosures were merged to one-per-host; they now report per backend/endpoint.
+- **History rescan now honours the active Caido scope** and skips out-of-scope
+  exchanges, matching the live scan path.
+- **Belt-and-braces duplicate guard** in the backend: a dedupe key is claimed
+  before the finding is created, closing the race Caido's async dedupe can miss.
+
 ## [0.1.0]
 
 First release.

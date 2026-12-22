@@ -148,14 +148,14 @@ export const jwtChecks: Check[] = [
           const sigEmpty = j.parts.length < 3 || (j.parts[2] ?? "") === "";
           if (a === "none")
             emit({
-              dedupe: hashValue(j.token),
+              dedupe: "alg-none",
               confidence: "medium",
               title: `JWT uses alg:${alg(j)}`,
               evidence: `JWT header \`alg:${alg(j)}\` — exploitable only if the server does not reject it.`,
             });
           else if (sigEmpty)
             emit({
-              dedupe: hashValue(j.token),
+              dedupe: "empty-sig",
               confidence: "medium",
               title: `JWT alg:${alg(j)} has an empty signature`,
               evidence: `JWT with \`alg:${alg(j)}\` but an empty signature segment (unsigned).`,
@@ -187,7 +187,7 @@ export const jwtChecks: Check[] = [
             "x5t" in j.header;
           if (a.startsWith("hs") && hasKeyRef)
             emit({
-              dedupe: hashValue(j.token),
+              dedupe: "confusion",
               confidence: "low",
               title: `JWT HMAC alg:${alg(j)} carries an asymmetric key reference`,
               evidence: `HMAC token (\`alg:${alg(j)}\`) carries an asymmetric key reference — RS256→HS256 confusion if the issuer signs asymmetrically.`,
@@ -210,7 +210,7 @@ export const jwtChecks: Check[] = [
         for (const j of findJwts(o)) {
           if (!("exp" in j.claims))
             emit({
-              dedupe: hashValue(j.token),
+              dedupe: "missing-exp",
               confidence: "medium",
               evidence: "JWT payload has no `exp` claim (token never expires).",
             });
@@ -237,7 +237,7 @@ export const jwtChecks: Check[] = [
           );
           if (fromReq && j.expMs !== undefined && j.expMs < Date.now())
             emit({
-              dedupe: hashValue(j.token),
+              dedupe: "expired",
               confidence: "medium",
               evidence:
                 "A JWT whose `exp` is in the past was accepted on a 2xx response (expiry not enforced).",
@@ -266,7 +266,7 @@ export const jwtChecks: Check[] = [
             exp - iat > LONG_LIVED_S
           )
             emit({
-              dedupe: hashValue(j.token),
+              dedupe: "long-lived",
               confidence: "low",
               title: `JWT lifetime ~${Math.round((exp - iat) / 3600)}h (excessive)`,
               evidence: `JWT lifetime is ~${Math.round((exp - iat) / 3600)}h (exp−iat), beyond a short-lived token.`,
@@ -289,7 +289,7 @@ export const jwtChecks: Check[] = [
         for (const j of findJwts(o)) {
           if (!("iat" in j.claims) && !("nbf" in j.claims))
             emit({
-              dedupe: hashValue(j.token),
+              dedupe: "missing-iat-nbf",
               confidence: "low",
               evidence:
                 "JWT payload has neither `iat` nor `nbf` (no issuance window).",
@@ -315,7 +315,9 @@ export const jwtChecks: Check[] = [
           );
           if (hits.length > 0)
             emit({
-              dedupe: hashValue(j.token),
+              // Key on the sorted claim-NAME set: a stable issuer property, so
+              // one finding per host per claim shape (not per rotating token).
+              dedupe: hashValue(hits.slice().sort().join(",")),
               confidence: "medium",
               // NAMES only — the JWT payload is only base64, not encrypted.
               title: `JWT payload carries sensitive claim(s): ${hits.join(", ")}`,
@@ -339,7 +341,7 @@ export const jwtChecks: Check[] = [
         for (const j of findJwts(o)) {
           if ("kid" in j.header)
             emit({
-              dedupe: hashValue(j.token),
+              dedupe: "kid",
               confidence: "low",
               evidence:
                 "JWT header has a `kid` — a SQLi/path/command injection surface for key selection.",
@@ -364,7 +366,7 @@ export const jwtChecks: Check[] = [
           if (typeof url === "string") {
             const which = "jku" in j.header ? "jku" : "x5u";
             emit({
-              dedupe: hashValue(j.token),
+              dedupe: hashValue(url),
               confidence: "medium",
               title: `JWT header ${which} points at an external key URL`,
               evidence: `JWT header \`${which}\` points at a key URL: \`${url}\` — fetched key material / SSRF surface.`,
@@ -388,7 +390,7 @@ export const jwtChecks: Check[] = [
         for (const j of findJwts(o)) {
           if ("jwk" in j.header)
             emit({
-              dedupe: hashValue(j.token),
+              dedupe: "jwk",
               confidence: "medium",
               evidence:
                 "JWT header embeds a `jwk` — accepting it lets an attacker sign with their own key.",
@@ -414,7 +416,7 @@ export const jwtChecks: Check[] = [
         for (const j of findJwts(o)) {
           if (j.wheres.includes("URL") && urlNoFrag.includes(j.token))
             emit({
-              dedupe: hashValue(j.token),
+              dedupe: o.path,
               confidence: "high",
               evidence:
                 "A JWT appears in the request URL query/path (logged, cached, leaked via Referer).",
