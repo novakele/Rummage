@@ -4,6 +4,8 @@ _Versioning: a new feature or capability bumps the minor (`0.X.0`); a fix for an
 
 ## [Unreleased]
 
+## [0.1.1] — 2026-12-22
+
 ### Fixed
 
 - **Credit-card (PAN) false positives.** Luhn + a brand prefix alone matched ~1
