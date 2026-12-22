@@ -1,5 +1,7 @@
 # Changelog
 
+_Versioning: a new feature or capability bumps the minor (`0.X.0`); a fix for an existing feature bumps the patch (`0.0.Y`)._
+
 ## [Unreleased]
 
 ### Fixed
