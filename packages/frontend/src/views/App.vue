@@ -250,9 +250,9 @@ function categoryState(cat: string): "all" | "none" | "some" {
 
 onMounted(async () => {
   checks.value = await sdk.backend.listChecks();
-  // Start tidy: top groups (Passive/Active) open, every category and
+  // Start tidy: Passive open, Active collapsed, and every category and
   // subcategory below them collapsed.
-  const start = new Set<string>();
+  const start = new Set<string>(["Active"]);
   for (const c of checks.value) {
     start.add(c.category);
     if (c.subcategory !== "") start.add(subKey(c.category, c.subcategory));

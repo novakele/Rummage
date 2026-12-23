@@ -4,6 +4,14 @@ _Versioning: a new feature or capability bumps the minor (`0.X.0`); a fix for an
 
 ## [Unreleased]
 
+## [0.2.1] — 2026-12-23
+
+### Changed
+
+- The config tree's **Active** section now starts collapsed on first load,
+  keeping the passive checks (the plugin's focus) in view. Existing collapse
+  state is preserved.
+
 ## [0.2.0] — 2026-12-23
 
 ### Added
