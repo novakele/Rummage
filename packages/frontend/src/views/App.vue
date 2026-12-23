@@ -57,6 +57,11 @@ const intrusiveProbes = computed(() =>
 const scanning = ref(false);
 const scanResult = ref("");
 
+// History rescan is scoped by the dropdown, defaulting to Caido's current
+// scope (empty = the project's default scope, same as no selection).
+const scopes = ref<{ id: string; name: string }[]>([]);
+const scopeId = ref("");
+
 interface Stored {
   enabled?: string[];
   activeMaster?: boolean;
@@ -166,10 +171,16 @@ function setActiveMaster(on: boolean): void {
 
 async function rescan(): Promise<void> {
   if (scanning.value) return;
+  // Re-read scopes at click time: the dropdown is built at mount, so a scope
+  // added/renamed/deleted in Caido since then would be stale. Drop a now-dead
+  // selection back to the default ("") rather than scan an unknown scope id.
+  scopes.value = sdk.scopes.getScopes();
+  if (scopeId.value !== "" && !scopes.value.some((s) => s.id === scopeId.value))
+    scopeId.value = sdk.scopes.getCurrentScope()?.id ?? "";
   scanning.value = true;
   scanResult.value = "";
   try {
-    const r = await sdk.backend.scanHistory();
+    const r = await sdk.backend.scanHistory(scopeId.value);
     scanResult.value = `Scanned ${r.scanned} request(s) from history — ${r.created} new finding(s).`;
   } catch {
     scanResult.value = "History scan failed — see the backend logs.";
@@ -249,6 +260,8 @@ function categoryState(cat: string): "all" | "none" | "some" {
 }
 
 onMounted(async () => {
+  scopes.value = sdk.scopes.getScopes();
+  scopeId.value = sdk.scopes.getCurrentScope()?.id ?? "";
   checks.value = await sdk.backend.listChecks();
   // Start tidy: Passive open, Active collapsed, and every category and
   // subcategory below them collapsed.
@@ -296,9 +309,25 @@ onMounted(async () => {
         Offline; sends nothing.
       </span>
       <div class="flex-1"></div>
-      <span v-if="scanResult" class="text-caption text-fg-muted">{{
-        scanResult
-      }}</span>
+      <span
+        v-if="scanResult"
+        data-testid="scan-result"
+        class="text-caption text-fg-muted"
+        >{{ scanResult }}</span
+      >
+      <select
+        v-if="scopes.length"
+        v-model="scopeId"
+        class="rounded border border-line-subtle bg-surface-subtle px-2 py-1 text-caption hover:bg-surface-raised"
+        data-testid="rescan-scope"
+        aria-label="Rescan scope"
+        title="Scope the history rescan matches against."
+      >
+        <option :value="''">All in-scope (default)</option>
+        <option v-for="s in scopes" :key="s.id" :value="s.id">
+          {{ s.name }}
+        </option>
+      </select>
       <button
         type="button"
         class="rounded border border-line-subtle bg-surface-subtle px-2 py-1 text-caption hover:bg-surface-raised disabled:opacity-50"

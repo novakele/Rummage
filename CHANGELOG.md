@@ -4,6 +4,16 @@ _Versioning: a new feature or capability bumps the minor (`0.X.0`); a fix for an
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-12-23
+
+### Added
+
+- **Scope picker for "Rescan history".** A dropdown beside the button chooses
+  which scope the rescan matches against, defaulting to your current Caido
+  scope; "All in-scope (default)" replays everything. Previously the rescan
+  always used Caido's default scope regardless of the scope you were working
+  in.
+
 ## [0.2.1] — 2026-12-23
 
 ### Changed

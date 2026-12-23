@@ -239,12 +239,20 @@ export interface HistoryScanResult {
 /**
  * Replay the project's already-captured traffic through the passive engine.
  * Read-only: queries stored requests and creates findings (deduped), never
- * sends. Honours the active Caido scope (same gate as the live/active paths)
- * and caps total work so a huge project can't hang the backend.
+ * sends. Filters by the chosen scope (its id, passed from the config UI's
+ * dropdown), or the default scope when none is given, and caps total work so
+ * a huge project can't hang the backend. (The live passive path is NOT
+ * scope-gated — it scans all intercepted traffic; rescan narrows stored
+ * history, where picking a scope is useful.)
  *
  * shortcut: caps at 20k exchanges; raise if a project legitimately exceeds it.
  */
-async function scanHistory(sdk: SDK<API>): Promise<HistoryScanResult> {
+async function scanHistory(
+  sdk: SDK<API>,
+  scopeId?: string,
+): Promise<HistoryScanResult> {
+  const scopes =
+    scopeId !== undefined && scopeId !== "" ? [scopeId] : undefined;
   const PAGE = 200;
   const MAX = 20000;
   let cursor: string | undefined;
@@ -256,7 +264,7 @@ async function scanHistory(sdk: SDK<API>): Promise<HistoryScanResult> {
     const conn = await q.execute();
     for (const item of conn.items) {
       if (item.response === undefined) continue;
-      if (!sdk.requests.inScope(item.request.toSpec())) continue;
+      if (!sdk.requests.inScope(item.request.toSpec(), scopes)) continue;
       scanned += 1;
       let o: Observed;
       try {

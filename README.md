@@ -50,7 +50,9 @@ run a stack of plugins. Rummage is the one-stop shop.
   only enable against systems you're authorized to attack.
 - **Rescan on demand.** A "Rescan history" button replays the project's
   already-captured traffic through the passive engine (read-only, deduped), so
-  you catch issues in requests you proxied before enabling Rummage.
+  you catch issues in requests you proxied before enabling Rummage. A dropdown
+  beside it picks which scope the rescan matches against (defaulting to your
+  current scope); leave it on "All in-scope" to replay everything.
 
 ## The flagship: weak-secret JWTs
 

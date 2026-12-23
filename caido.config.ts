@@ -8,7 +8,7 @@ export default defineConfig({
   name: "Rummage",
   description:
     "Passive security scanner: watches in-scope traffic and reports vulnerabilities and misconfigurations — weak/known signing secrets, exposed secrets, misconfigured headers and more — into Caido's Findings. Offline, one install.",
-  version: "0.2.1",
+  version: "0.3.0",
   author: {
     name: "novakele",
     email: "novakele@pm.me",
