@@ -237,6 +237,23 @@ const positives: Array<{ id: string; raw: RawExchange; leak: string }> = [
     raw: ex({ resBody: `{"k":"ATATT3${x(110)}"}` }),
     leak: `ATATT3${x(110)}`,
   },
+  {
+    id: "secret-azure-storage-key",
+    raw: ex({
+      resBody: `{"cs":"DefaultEndpointsProtocol=https;AccountName=examplestore;AccountKey=${x(86)}==;EndpointSuffix=core.windows.net"}`,
+    }),
+    leak: `${x(86)}==`,
+  },
+  {
+    id: "secret-azure-ad-client-secret",
+    raw: ex({ resBody: `{"s":"abc8Q~${x(33)}"}` }),
+    leak: `abc8Q~${x(33)}`,
+  },
+  {
+    id: "secret-firebase-config",
+    raw: ex({ resBody: `{"appId":"1:123456789012:web:${h(22)}"}` }),
+    leak: `1:123456789012:web:${h(22)}`,
+  },
 ];
 
 describe("secrets checks — registry", () => {
@@ -286,6 +303,50 @@ describe("secrets checks — negatives", () => {
     expect(ids(ex({ url: "https://shop.test/x?api_key=123" }))).not.toContain(
       "secret-api-key-in-query",
     );
+  });
+
+  it("a bare base64 blob with no AccountKey label is not an Azure key", () => {
+    expect(ids(ex({ resBody: `{"hash":"${x(86)}=="}` }))).not.toContain(
+      "secret-azure-storage-key",
+    );
+  });
+
+  it("a pathological AccountKey tail does not hang (ReDoS guard)", () => {
+    const evil = `AccountKey${" ".repeat(25)}${"!".repeat(80)}!`.repeat(10);
+    const t0 = Date.now();
+    const got = ids(ex({ resBody: evil }));
+    expect(Date.now() - t0).toBeLessThan(1000);
+    expect(got).not.toContain("secret-azure-storage-key");
+  });
+
+  it("a field merely named storageKey… is not an Azure key", () => {
+    expect(
+      ids(ex({ resBody: `{"storageKeyMaterial":"${x(86)}=="}` })),
+    ).not.toContain("secret-azure-storage-key");
+  });
+
+  it("an Entra secret in a client_credentials form body is caught", () => {
+    expect(
+      ids(
+        ex({
+          reqBody: `grant_type=client_credentials&client_secret=abc8Q~${x(33)}&scope=x`,
+        }),
+      ),
+    ).toContain("secret-azure-ad-client-secret");
+  });
+
+  it("the public Azurite emulator key is allowlisted", () => {
+    const azurite =
+      "Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==";
+    expect(
+      ids(ex({ resBody: `{"cs":"AccountKey=${azurite}"}` })),
+    ).not.toContain("secret-azure-storage-key");
+  });
+
+  it("a lone Google API key is not a Firebase config", () => {
+    const got = ids(ex({ resBody: `{"apiKey":"AIza${x(35)}"}` }));
+    expect(got).toContain("secret-google-api-key");
+    expect(got).not.toContain("secret-firebase-config");
   });
 });
 

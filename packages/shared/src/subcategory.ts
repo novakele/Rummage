@@ -15,6 +15,9 @@ const SECRET_SUBFAMILY: Record<string, string> = {
   "secret-gcp-oauth-client-secret": "Cloud providers",
   "secret-gcp-service-account-json": "Cloud providers",
   "secret-digitalocean-token": "Cloud providers",
+  "secret-azure-storage-key": "Cloud providers",
+  "secret-azure-ad-client-secret": "Cloud providers",
+  "secret-firebase-config": "Cloud providers",
 
   "secret-github-token": "Source control & packages",
   "secret-github-fine-grained-pat": "Source control & packages",
@@ -69,6 +72,7 @@ const TOKEN_SUB: Record<string, string> = {
   transport: "Cleartext & mixed content",
   // Info disclosure
   disclosure: "Server & error disclosure",
+  takeover: "Subdomain takeover",
   pii: "PII & regulated data",
   // API & methods
   api: "REST / API design",
@@ -213,6 +217,7 @@ export const SUBCATEGORY_ORDER = [
   "Caching",
   // Info disclosure
   "Server & error disclosure",
+  "Subdomain takeover",
   "PII & regulated data",
   // Exposed files & defaults
   "Source & VCS exposure",

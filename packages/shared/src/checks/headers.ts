@@ -3,10 +3,78 @@
  * the other families: one `defineCheck` per row, a cheap `when`, a small `run`
  * that calls `emit`. IDs match CHECKS.md.
  */
+import { BYPASS_HOSTS, NEEDS_EVAL_HOSTS } from "../data/csp-bypass-hosts";
 import { defineCheck } from "../define";
 import type { Check, Observed } from "../types";
 
 const html = (o: Observed): boolean => o.isHtml && o.resBody !== "";
+
+/** Every valid CSP directive name (CSP3 + still-shipped deprecated ones). A
+ * first token outside this set is a typo/unknown directive the browser drops. */
+const VALID_DIRECTIVES: ReadonlySet<string> = new Set([
+  "child-src",
+  "connect-src",
+  "default-src",
+  "font-src",
+  "frame-src",
+  "img-src",
+  "manifest-src",
+  "media-src",
+  "object-src",
+  "prefetch-src",
+  "script-src",
+  "script-src-attr",
+  "script-src-elem",
+  "style-src",
+  "style-src-attr",
+  "style-src-elem",
+  "worker-src",
+  "fenced-frame-src",
+  "base-uri",
+  "sandbox",
+  "plugin-types",
+  "form-action",
+  "frame-ancestors",
+  "navigate-to",
+  "report-to",
+  "report-uri",
+  "upgrade-insecure-requests",
+  "block-all-mixed-content",
+  "trusted-types",
+  "require-trusted-types-for",
+  "require-sri-for",
+  "referrer",
+  "reflected-xss",
+  "webrtc",
+  "disown-opener",
+]);
+
+/** A source expression that makes a fetch directive effectively wide open:
+ * a bare `*`, a bare scheme (`https:`…), or a host-wildcard (`https://*`,
+ * `//*`) — but NOT a subdomain wildcard like `https://*.cdn.example`. */
+function isUntrustedSource(token: string): boolean {
+  return (
+    token === "*" ||
+    /^(?:https?|data|blob|filesystem|mediastream):$/.test(token) ||
+    /^(?:https?:)?\/\/\*(?:$|[:/])/.test(token)
+  );
+}
+
+/** True if the token is a `*.`-prefixed subdomain wildcard (after any scheme). */
+function isWildcardHost(token: string): boolean {
+  return /(?:^|\/\/)\*\./.test(token);
+}
+
+/** Host of a CSP source expression, or undefined for a keyword/scheme/wildcard.
+ * A leading `*.` is stripped, so `*.googleapis.com` → `googleapis.com`; pair
+ * with isWildcardHost() to match it against a set of concrete subdomains. */
+function sourceHost(token: string): string | undefined {
+  if (token.startsWith("'")) return undefined; // 'self' etc.
+  if (/^[a-z][a-z0-9+.-]*:$/.test(token)) return undefined; // bare scheme https:
+  let t = token.replace(/^[a-z][a-z0-9+.-]*:\/\//, "").replace(/^\/\//, "");
+  t = t.replace(/^\*\./, "").split(/[/:]/)[0] ?? "";
+  return t === "" || t === "*" || t.endsWith(":") ? undefined : t;
+}
 
 /** Lower-cased tokens of a CSP directive (script-src, with default-src fallback). */
 function cspDirective(csp: string, name: string): string[] | undefined {
@@ -110,6 +178,117 @@ export const headerChecks: Check[] = [
             dedupe: "unsafe-eval",
             confidence: "high",
             evidence: "`script-src` allows `'unsafe-eval'`.",
+          });
+      },
+    },
+  ),
+  defineCheck(
+    {
+      id: "csp-allowlisted-scripts",
+      title: "CSP script-src allow-lists a known bypass host",
+      tier: "confirmed",
+      cwe: ["CWE-693"],
+      owasp: "A05:2021 Security Misconfiguration",
+    },
+    {
+      run: ({ o, emit }) => {
+        const csp = o.resHeaders.get("content-security-policy");
+        if (csp === undefined) return;
+        const s = scriptSrc(csp);
+        if (!s) return;
+        const hasEval = s.includes("'unsafe-eval'");
+        for (const tok of s) {
+          const host = sourceHost(tok);
+          if (host === undefined) continue;
+          // A wildcard parent (`*.googleapis.com`) covers every listed
+          // subdomain, so match it by suffix as well as exact host.
+          const wild = isWildcardHost(tok);
+          const inSet = (set: ReadonlySet<string>): boolean =>
+            set.has(host) ||
+            (wild && [...set].some((b) => b.endsWith("." + host)));
+          const bypass =
+            inSet(BYPASS_HOSTS) || (hasEval && inSet(NEEDS_EVAL_HOSTS));
+          if (bypass)
+            emit({
+              dedupe: host,
+              confidence: "high",
+              evidence: `CSP \`script-src\` allow-lists \`${host}\`, which serves JSONP/Angular that can be abused to run arbitrary script despite the policy.`,
+            });
+        }
+      },
+    },
+  ),
+  defineCheck(
+    {
+      id: "csp-malformed-syntax",
+      title: "CSP contains an unknown directive",
+      tier: "confirmed",
+      cwe: ["CWE-693"],
+      owasp: "A05:2021 Security Misconfiguration",
+    },
+    {
+      run: ({ o, emit }) => {
+        const csp = o.resHeaders.get("content-security-policy");
+        if (csp === undefined) return;
+        for (const part of csp.split(";")) {
+          const name = (part.trim().split(/\s+/)[0] ?? "").toLowerCase();
+          if (name !== "" && !VALID_DIRECTIVES.has(name))
+            emit({
+              dedupe: name,
+              confidence: "high",
+              evidence: `CSP has an unknown directive \`${name}\`; browsers ignore unrecognised directives, so its intended protection is absent (likely a typo).`,
+            });
+        }
+      },
+    },
+  ),
+  defineCheck(
+    {
+      id: "csp-untrusted-script",
+      title: "CSP script-src allows an untrusted wildcard/scheme",
+      tier: "confirmed",
+      cwe: ["CWE-693"],
+      owasp: "A05:2021 Security Misconfiguration",
+    },
+    {
+      run: ({ o, emit }) => {
+        const csp = o.resHeaders.get("content-security-policy");
+        if (csp === undefined) return;
+        const s = scriptSrc(csp);
+        if (!s) return;
+        const bad = s.filter(isUntrustedSource);
+        if (bad.length > 0)
+          emit({
+            dedupe: "untrusted-script",
+            confidence: "high",
+            evidence: `CSP \`script-src\` allows \`${bad.join("` `")}\`, letting script load from any origin.`,
+          });
+      },
+    },
+  ),
+  defineCheck(
+    {
+      id: "csp-untrusted-style",
+      // style injection is lower impact and inline style is often required, so
+      // candidate (off by default) and only the wide-open sources.
+      title: "CSP style-src allows an untrusted wildcard/scheme",
+      tier: "candidate",
+      cwe: ["CWE-693"],
+      owasp: "A05:2021 Security Misconfiguration",
+    },
+    {
+      run: ({ o, emit }) => {
+        const csp = o.resHeaders.get("content-security-policy");
+        if (csp === undefined) return;
+        const s =
+          cspDirective(csp, "style-src") ?? cspDirective(csp, "default-src");
+        if (!s) return;
+        const bad = s.filter(isUntrustedSource);
+        if (bad.length > 0)
+          emit({
+            dedupe: "untrusted-style",
+            confidence: "low",
+            evidence: `CSP \`style-src\` allows \`${bad.join("` `")}\`, letting styles load from any origin.`,
           });
       },
     },

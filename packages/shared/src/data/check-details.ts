@@ -1967,4 +1967,52 @@ export const DETAILS: Record<string, CheckDetail> = {
     how: "Matches device/BMC panel markers in responses.",
     evidence: "Device/BMC admin panel fingerprinted (iLO/iDRAC).",
   },
+  "secret-azure-storage-key": {
+    describe:
+      "An Azure Storage account key is exposed. The key grants full read/write/delete over the storage account's blobs, files, queues and tables — it is the account's root credential.",
+    how: "Matches a 64-byte base64 value (86 chars + `==`) preceded, within 25 chars, by a word-bounded Access/Account/Storage-Key label, so a bare base64 blob won't match. Also catches the AccountKey= of a connection string. The public Azurite emulator key is allow-listed.",
+    evidence: "Azure Storage account key in body (AccountKey=…).",
+  },
+  "secret-azure-ad-client-secret": {
+    describe:
+      "An Azure AD (Entra) application client secret is exposed, letting an attacker authenticate as that app registration and reach whatever Microsoft Graph / API permissions it holds.",
+    how: "Matches the Microsoft client-secret format (a `<digit>Q~` marker followed by a fixed-length body), which is distinctive enough to keep false positives low.",
+    evidence: "Azure AD client secret in body (…Q~…).",
+  },
+  "secret-firebase-config": {
+    describe:
+      "A Firebase project configuration is exposed. The apiKey in it is public-by-design and not itself the risk; the disclosure matters because it reveals the project's Realtime Database / Firestore / Storage endpoints, which are protected only by Firebase Security Rules. Verify those rules are not world-readable/writable and that App Check is enabled.",
+    how: "Fires on the two Firebase-unique anchors — the web appId shape (1:<num>:web:<hex>) or a Realtime-Database URL (*.firebaseio.com / *.firebasedatabase.app) — not on the apiKey alone.",
+    evidence: "Firebase project config in body (appId / databaseURL).",
+  },
+  "csp-allowlisted-scripts": {
+    describe:
+      "The CSP script-src allow-lists a host known to serve JSONP endpoints or Angular/AngularJS. Either lets an attacker execute arbitrary script while still satisfying the allow-list, so the policy provides little real protection.",
+    how: "Compares each script-src host against a bundled list of known-bypass hosts (Google CSP Evaluator's JSONP + Angular sets); eval-dependent hosts count only when 'unsafe-eval' is also present.",
+    evidence: "script-src allow-lists a known CSP-bypass host.",
+  },
+  "csp-malformed-syntax": {
+    describe:
+      "The CSP contains an unrecognised directive name. Browsers silently ignore unknown directives, so a typo (e.g. `script-scr`) means the protection the author intended is simply absent.",
+    how: "Checks each directive's name against the full set of valid CSP Level 3 directives (deprecated ones included) and flags any that is not recognised.",
+    evidence: "CSP has an unknown directive (likely a typo).",
+  },
+  "csp-untrusted-script": {
+    describe:
+      "The CSP script-src allows a wildcard (`*`) or a bare URL scheme (http:/https:/data:/blob:), which lets script load from essentially any origin — defeating the point of a script allow-list.",
+    how: "Inspects the effective script-src tokens for `*` or a bare-scheme source.",
+    evidence: "script-src allows a wildcard/scheme source.",
+  },
+  "csp-untrusted-style": {
+    describe:
+      "The CSP style-src allows a wildcard (`*`) or a bare URL scheme, letting stylesheets load from any origin. Lower impact than script, but still weakens the policy; off by default because broad style sources are often intentional.",
+    how: "Inspects the effective style-src tokens for `*` or a bare-scheme source.",
+    evidence: "style-src allows a wildcard/scheme source.",
+  },
+  "takeover-dangling-service": {
+    describe:
+      "A response matches a hosting provider's 'unclaimed resource' page (GitHub Pages, S3, Pantheon, Ghost…). If a subdomain's DNS still points at that provider but the resource is unregistered, an attacker can claim it and serve content from the subdomain (subdomain takeover). Passive detection cannot see the CNAME, so this is a lead to verify, not a confirmed finding.",
+    how: "Matches distinctive unclaimed-resource strings in the response body (generic 404s are excluded). Verify the host's CNAME target is actually claimable before acting.",
+    evidence: "Response matches a provider's unclaimed-resource page.",
+  },
 };

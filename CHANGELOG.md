@@ -4,6 +4,30 @@ _Versioning: a new feature or capability bumps the minor (`0.X.0`); a fix for an
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-12-23
+
+### Added
+
+Eight passive checks closing the gaps found comparing Rummage against the
+official `caido-community/scanner` (its active checks are deliberately out of
+scope — Rummage stays passive):
+
+- **Azure Storage account key** (`secret-azure-storage-key`) and **Azure AD
+  client secret** (`secret-azure-ad-client-secret`) — label-/format-anchored so
+  a bare base64 blob does not match; the public Azurite emulator key is
+  allow-listed.
+- **Firebase project config** (`secret-firebase-config`) — detected by the web
+  `appId` shape or a Realtime-Database URL, not the public-by-design apiKey; the
+  finding points you at Security Rules, not a "leaked key".
+- **Deeper CSP analysis** — `csp-allowlisted-scripts` (script-src lists a
+  known JSONP/Angular bypass host, including wildcard parents),
+  `csp-malformed-syntax` (unknown/typo directive the browser silently drops),
+  `csp-untrusted-script` and `csp-untrusted-style` (wildcard/scheme sources).
+- **Subdomain-takeover tell** (`takeover-dangling-service`, candidate/off by
+  default) — matches a hosting provider's distinctive unclaimed-resource page.
+  Passive detection cannot see the CNAME, so it is reported as a lead to verify,
+  with only low-false-positive fingerprints.
+
 ## [0.1.1] — 2026-12-22
 
 ### Fixed

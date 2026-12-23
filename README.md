@@ -15,7 +15,7 @@ run a stack of plugins. Rummage is the one-stop shop.
 
 ## Why people ask "how did Burp never do it this way?"
 
-- **318 checks, one plugin, native findings.** Headers, cookies, CORS, caching,
+- **326 checks, one plugin, native findings.** Headers, cookies, CORS, caching,
   transport, JWT, OAuth/OIDC, SAML, secrets, PII, information disclosure, exposed
   files, tech fingerprinting, HTTP methods, serialized blobs, injection
   indicators, GraphQL, JSONP/XSSI, CSRF, client-side sinks, modern security
@@ -74,16 +74,16 @@ copyleft project.
 
 | # | Family | Examples |
 |---|--------|----------|
-| §1 | Security headers | missing/weak CSP, clickjacking, HSTS, nosniff |
+| §1 | Security headers | missing/weak CSP, CSP bypass hosts & typo'd directives, clickjacking, HSTS, nosniff |
 | §2 | CORS | reflected origin, `null` origin, credentials + wildcard |
 | §3 | Cookies & sessions | HttpOnly/Secure/SameSite, `__Host-` misuse, BIG-IP IP leak |
 | §4 | Caching | sensitive responses cacheable, cache deception shape |
 | §5–6 | Transport & auth | cleartext creds, Basic/Bearer over HTTP, creds in URL |
 | §7–8 | **JWT & framework tokens** | alg:none, weak HMAC → **crack & forge** |
 | §9–10 | OAuth/OIDC & SAML | implicit flow, token in URL, unsigned SAML |
-| §11 | Secrets | AWS/GCP/GitHub/Slack/Stripe/… keys, private keys, conn strings |
+| §11 | Secrets | AWS/GCP/Azure/GitHub/Slack/Stripe/… keys, Firebase config, private keys, conn strings |
 | §12 | PII (checksum-gated) | cards (Luhn+brand), IBAN, SSN, routing, VIN |
-| §13 | Information disclosure | stack traces, internal IPs, version banners, listings |
+| §13 | Information disclosure | stack traces, internal IPs, version banners, listings, subdomain-takeover tells |
 | §14–15 | Exposed files & panels | `.git`, `.env`, source maps, actuator, swagger, admin UIs |
 | §16 | Tech fingerprint + **EOL** | product/version → release / EOL / latest |
 | §17 | Methods & protocol | TRACE, smuggling tells, gRPC/OData/XML-RPC |

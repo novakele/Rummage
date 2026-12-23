@@ -25,6 +25,7 @@ const FAMILY: Record<string, string> = {
   content: "Security headers",
   pii: "Info disclosure",
   disclosure: "Info disclosure",
+  takeover: "Info disclosure",
   file: "Exposed files & defaults",
   default: "Exposed files & defaults",
   inject: "Injection",

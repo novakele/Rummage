@@ -546,3 +546,16 @@ All `info` (default-off). Each passively detects the artifact a framework signs/
 - gitleaks (MIT) + detect-secrets (Apache) regex corpora.
 - retire.js `jsrepository.json` + a server/app version→CVE table + favicon-hash DB.
 All need periodic refresh; version→CVE hits are probabilistic ("version suggests").
+
+## 0.2.0 additions — passive-gap parity with caido-community/scanner
+Net-new checks closing the passive gaps found comparing against caido-community/scanner.
+| # | Check | id | Tier | CWE | OWASP | Signal |
+|--|--|--|--|--|--|--|
+|§11|Azure Storage account key|`secret-azure-storage-key`|C|798|A02|`AccountKey=`/`…Key` label within 25 chars of an 86–88-char base64 (Azurite emulator key allow-listed)|
+|§11|Azure AD client secret|`secret-azure-ad-client-secret`|C|798|A02|Microsoft `<digit>Q~` secret format|
+|§11|Firebase project config|`secret-firebase-config`|C|200|A05|web `appId` (`1:<num>:web:<hex>`) or RTDB URL (`*.firebaseio.com`/`*.firebasedatabase.app`); apiKey is public-by-design — verify Security Rules|
+|§1|CSP allow-lists a bypass host|`csp-allowlisted-scripts`|C|693|A05|script-src host ∈ Google CSP-Evaluator JSONP/Angular set (eval-gated hosts need `'unsafe-eval'`)|
+|§1|CSP unknown directive|`csp-malformed-syntax`|C|693|A05|a directive name not in the CSP3 set (typo → silently ignored)|
+|§1|CSP untrusted script source|`csp-untrusted-script`|C|693|A05|script-src has `*` or a bare scheme (`http:`/`https:`/`data:`/`blob:`)|
+|§1|CSP untrusted style source|`csp-untrusted-style`|i|693|A05|style-src has `*` or a bare scheme (candidate; inline style often intentional)|
+|§13|Possible dangling service (subdomain takeover)|`takeover-dangling-service`|i|284|A05|body carries a provider's distinctive unclaimed-resource string; passive = no CNAME, so a lead to verify|

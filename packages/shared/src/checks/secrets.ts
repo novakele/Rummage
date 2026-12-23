@@ -624,6 +624,59 @@ const PATTERNS: Pat[] = [
     gate: looksSecret,
     scanQuery: false,
   },
+  // --- Azure storage account key (trufflehog: label-gated 86–88 b64) ---
+  {
+    id: "secret-azure-storage-key",
+    title: "Azure Storage account key exposed",
+    tier: "confirmed",
+    cwe: ["CWE-798"],
+    owasp: A02,
+    confidence: "high",
+    // The Access/Account/Storage-Key label (word-bounded, so `storageKeyFoo`
+    // doesn't match) within 25 chars is the anchor; a bare base64 blob alone
+    // (SHA-512 etc.) would be pure FP. Real keys are 64 bytes = 86 b64 + `==`,
+    // with a non-base64 char after. `[\s\S]` gap (never `(?:.|\s)`) avoids
+    // catastrophic backtracking. Also matches a connection string's AccountKey=.
+    re: /(?:^|[^A-Za-z])(?:Access|Account|Storage)[_.-]?Key(?![A-Za-z])[\s\S]{0,25}?([A-Za-z0-9+/]{86}==)(?![A-Za-z0-9+/])/gi,
+    label: "Azure Storage account key",
+    show: "AccountKey=…",
+    // Azurite local-emulator key is public and well-known → never a finding.
+    gate: (v) =>
+      v !==
+      "Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==",
+    scanHeaders: true,
+  },
+  // --- Azure AD / Entra client secret (gitleaks azure-ad-client-secret) ---
+  {
+    id: "secret-azure-ad-client-secret",
+    title: "Azure AD client secret exposed",
+    tier: "confirmed",
+    cwe: ["CWE-798"],
+    owasp: A02,
+    confidence: "high",
+    // Anchor is the Microsoft format marker `<digit>Q~`; rare in random text.
+    // Delimiters include `&` `}` `;` so the common leak path — a
+    // client_credentials form body `…&client_secret=<secret>&…` — matches.
+    re: /(?:^|['"`\s>=:(,)&])([a-zA-Z0-9_~.]{3}\dQ~[a-zA-Z0-9_~.-]{31,34})(?:$|['"`\s<),&};])/g,
+    label: "Azure AD client secret",
+    show: "…Q~…",
+    scanHeaders: true,
+  },
+  // --- Firebase project config (disclosure, NOT a secret key) ---
+  {
+    id: "secret-firebase-config",
+    title: "Firebase project configuration exposed",
+    tier: "confirmed",
+    cwe: ["CWE-200"],
+    owasp: A05,
+    confidence: "high",
+    // Fire on the two Firebase-unique anchors: the web appId shape or an RTDB
+    // URL. The apiKey (AIza…) is public-by-design, so it is NOT the trigger.
+    re: /(1:\d{1,20}:web:[0-9a-f]{8,40}|https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)?\.(?:firebaseio\.com|firebasedatabase\.app))/gi,
+    label: "Firebase project configuration",
+    show: "appId / databaseURL",
+    scanHeaders: true,
+  },
 ];
 
 /** §11 row 123: a secret-ish value in a query param NAMED like a key (C / CWE-598 / A09). */

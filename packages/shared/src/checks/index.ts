@@ -15,6 +15,7 @@ import { methodsSerialChecks } from "./methodsserial";
 import { oauthSamlChecks } from "./oauthsaml";
 import { piiChecks } from "./pii";
 import { secretsChecks } from "./secrets";
+import { takeoverChecks } from "./takeover";
 import { transportAuthChecks } from "./transportauth";
 import { weakSecretChecks } from "./weaksecret";
 
@@ -40,6 +41,7 @@ export const ALL_CHECKS: readonly Check[] = [
   ...graphqlJsonpChecks,
   ...clientsideChecks,
   ...knownSecretChecks,
+  ...takeoverChecks,
 ];
 
 /** Checks enabled by default: the Confirmed tier only (FP safety valve). */
